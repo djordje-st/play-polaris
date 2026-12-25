@@ -45,9 +45,16 @@ class Socket {
     this.sent.push(data)
   }
   receive(data: unknown) {
-    this.onmessage?.({ data })
+    if (this.readyState === 1) {
+      this.onmessage?.({ data })
+    }
   }
-  close() {
+  close(code = 1000) {
+    // Browsers only let a page send these codes.
+    if (code !== 1000 && (code < 3000 || code > 4999)) {
+      throw new DOMException('Invalid close code', 'InvalidAccessError')
+    }
+
     this.readyState = 3
     this.onclose?.()
   }
@@ -262,6 +269,7 @@ test.each([
   await session.workspace
   latest().open()
   latest().receive(data)
+  latest().receive(JSON.stringify({ peers: 2 }))
   expect(editor.state.room).toMatchObject({ status: 'error' })
   await vi.advanceTimersByTimeAsync(10_000)
   expect(Socket.all).toHaveLength(1)
@@ -274,6 +282,7 @@ test('oversized updates pause synchronization with an actionable message', async
   await session.workspace
   latest().open()
   session.shared.settings.set('large', 'x'.repeat(1_048_576))
+  latest().receive(JSON.stringify({ peers: 2 }))
   expect(editor.state.room?.error).toContain('1 MB')
   await vi.advanceTimersByTimeAsync(1000)
   expect(Socket.all).toHaveLength(1)

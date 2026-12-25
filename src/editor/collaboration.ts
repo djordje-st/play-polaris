@@ -163,7 +163,8 @@ export function joinRoom(id: string) {
         'error',
         'This room exceeds the 1 MB sync limit. Export your pages to keep a copy.'
       )
-      socket.close(1009)
+      // Pages may only send 1000 or 3000-4999.
+      socket.close(4009)
 
       return
     }
@@ -252,7 +253,7 @@ export function joinRoom(id: string) {
           'error',
           'Could not read an update from this room. Reload to reconnect.'
         )
-        socket?.close(1008)
+        socket?.close(4008)
       }
     }
 
