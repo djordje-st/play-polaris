@@ -40,7 +40,6 @@ export const PATHS = {
   external: 'M9.5 2.5h4v4M13.5 2.5L7.5 8.5M11.5 9.5v4h-9v-9h4',
   info: 'M8 1.8a6.2 6.2 0 110 12.4A6.2 6.2 0 018 1.8zM8 7.2V11M8 5v.01',
   grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
-  slot: 'M2.5 4.5h11v7h-11zM5 8h6',
   text: 'M3.5 4V3h9v1M8 3v10M6 13h4',
   quote:
     'M4 9.5V7a2.5 2.5 0 012.5-2.5M9.5 9.5V7A2.5 2.5 0 0112 4.5M3.5 9.5h3v3h-3zM9 9.5h3v3H9z',
@@ -52,7 +51,6 @@ export const PATHS = {
     'M4 3h8a2 2 0 012 2v4a2 2 0 01-2 2H7l-3 2.5V11a2 2 0 01-2-2V5a2 2 0 012-2z',
   media: 'M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12M10.5 5.5h.01',
   overlay: 'M4.5 2h9.5v7.5M2 4.5h9.5V14H2z',
-  dot: 'M8 6.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z',
   link: 'M6.5 9.5l3-3M7 4.5l1-1a3 3 0 014.2 4.2l-1 1M9 11.5l-1 1A3 3 0 013.8 8.3l1-1',
   pencil: 'M10.5 2.5l3 3-8 8h-3v-3z',
   eye: 'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 110 4 2 2 0 010-4z',
@@ -92,7 +90,7 @@ export function Icon(props: { name: IconName; class?: string; size?: number }) {
 }
 
 type ButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+  variant?: 'primary' | 'secondary' | 'ghost'
   size?: 'sm' | 'md'
 }
 
@@ -102,8 +100,6 @@ const VARIANTS = {
   secondary:
     'bg-raised text-ink border border-line-strong hover:bg-hover shadow-[0_1px_0_rgb(0_0_0/0.04)]',
   ghost: 'text-ink-2 hover:bg-hover hover:text-ink',
-  danger:
-    'bg-raised text-danger border border-line-strong hover:bg-danger-soft',
 }
 
 export function Button(props: ButtonProps) {
@@ -124,7 +120,6 @@ export function IconButton(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
     icon: IconName
     label: string
-    active?: boolean
     size?: 'sm' | 'md'
     tone?: 'danger'
   }
@@ -132,17 +127,14 @@ export function IconButton(
   const [local, rest] = splitProps(props, [
     'icon',
     'label',
-    'active',
     'class',
     'size',
     'tone',
   ])
   const look = () =>
-    local.active
-      ? 'bg-raised text-ink shadow-[0_0_0_1px_var(--color-line-strong)]'
-      : local.tone === 'danger'
-        ? 'text-ink-2 hover:bg-danger-soft hover:text-danger'
-        : 'text-ink-2 hover:bg-hover hover:text-ink'
+    local.tone === 'danger'
+      ? 'text-ink-2 hover:bg-danger-soft hover:text-danger'
+      : 'text-ink-2 hover:bg-hover hover:text-ink'
 
   return (
     <button
@@ -183,7 +175,7 @@ export function Segmented<T extends string>(props: {
             aria-checked={props.value === o.value}
             title={o.title}
             onClick={() => props.onChange(o.value)}
-            class={`flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors ${
+            class={`flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium whitespace-nowrap transition-colors ${
               props.value === o.value
                 ? 'bg-raised text-ink shadow-[0_1px_2px_rgb(16_24_40/0.12)]'
                 : 'text-ink-2 hover:text-ink'
@@ -214,6 +206,7 @@ export function Dialog(
   }>
 ) {
   let ref!: HTMLDialogElement
+  let pressedBackdrop = false
 
   createEffect(() => {
     if (props.open && !ref.open) {
@@ -234,7 +227,11 @@ export function Dialog(
         'max-width': 'calc(100vw - 32px)',
       }}
       onClose={() => props.onClose()}
-      onClick={e => e.target === ref && props.onClose()}
+      onPointerDown={e => {
+        pressedBackdrop = e.target === ref
+      }}
+      // Dragging out of a field also ends in a click on the dialog.
+      onClick={e => e.target === ref && pressedBackdrop && props.onClose()}
       aria-label={props.title}
     >
       <Show when={props.open}>{props.children}</Show>
@@ -338,12 +335,11 @@ export function Menu(props: {
       }
     | 'separator'
   >
-  align?: 'start' | 'end'
 }) {
   return (
     <Popover
       role="menu"
-      align={props.align}
+      align="end"
       trigger={attrs => props.trigger({ ...attrs, 'aria-haspopup': 'menu' })}
     >
       {close => (

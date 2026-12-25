@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import manifestV1 from 'polaris-types-v1/custom-elements?raw'
 import manifestV2 from 'polaris-types-v2/custom-elements?raw'
+import manifestV21Rc from 'polaris-types-v2.1-rc/custom-elements?raw'
 import { buildCatalog } from '../polaris/catalog'
 import { validate } from '../polaris/rules'
 import { exportPage, toHTML } from './codegen'
@@ -35,6 +36,7 @@ const initialState = editor.state
 describe.each([
   ['v1', manifestV1],
   ['v2', manifestV2],
+  ['v2.1-rc', manifestV21Rc],
 ] as const)('editor integration (%s)', (version, manifest) => {
   const catalog = buildCatalog(version, JSON.parse(manifest) as Manifest)
   const html = () => toHTML(currentPage().nodes, catalog)

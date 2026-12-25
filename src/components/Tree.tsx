@@ -7,7 +7,7 @@ import {
   createSignal,
   untrack,
 } from 'solid-js'
-import { useSelector } from '@tanstack/solid-store'
+import { useSelector, compareDeep, shallow } from '@tanstack/solid-store'
 import { useDraggable } from '@dnd-kit/solid'
 import { displayName } from '../polaris/catalog'
 import { entryFor } from '../polaris/library'
@@ -88,20 +88,10 @@ type TreeContext = {
   dropAt: (id: string) => DropMark | null
 }
 
-const sameIds = (a: Array<string>, b: Array<string>) =>
-  a.length === b.length && a.every((id, i) => id === b[i])
-
-const sameIssues = (a?: Array<Issue>, b?: Array<Issue>) =>
-  a === b ||
-  (!!a &&
-    !!b &&
-    a.length === b.length &&
-    a.every((x, i) => x.level === b[i]!.level && x.message === b[i]!.message))
-
 export function Tree() {
   const nodes = useSelector(editor, s => currentPage(s).nodes)
   const collapsed = useSelector(editor, s => s.collapsed)
-  const catalog = useSelector(editor, s => s.catalog)
+  const catalog = useSelector(editor, s => s.catalog!)
   const selectedId = useSelector(editor, s => s.selectedId)
   const hoveredId = useSelector(editor, s => s.hoveredId)
   const pickerKey = useSelector(editor, s => s.inserting?.key ?? null)
@@ -122,8 +112,7 @@ export function Tree() {
       return t && id ? { id, zone: t.zone, bad: !!t.error } : null
     },
     {
-      compare: (a, b) =>
-        a?.id === b?.id && a?.zone === b?.zone && a?.bad === b?.bad,
+      compare: shallow,
     }
   )
   const isDropRow = createSelector(() => drop()?.id)
@@ -135,14 +124,7 @@ export function Tree() {
     const byId = new Map<string, Row>()
     const list = visibleRows(nodes(), collapsed()).map(r => {
       const prev = previous.get(r.node.id)
-      const row =
-        prev &&
-        prev.node === r.node &&
-        prev.depth === r.depth &&
-        prev.expanded === r.expanded &&
-        prev.expandable === r.expandable
-          ? prev
-          : r
+      const row = prev && shallow(prev, r) ? prev : r
 
       byId.set(r.node.id, row)
 
@@ -156,18 +138,13 @@ export function Tree() {
   // Key by id so immutable edits do not remount the entire ancestor chain.
 
   const ids = createMemo(() => rows().list.map(r => r.node.id), [], {
-    equals: sameIds,
+    equals: shallow,
   })
 
   const issues = createMemo(() => {
     const byNode = new Map<string, Array<Issue>>()
-    const c = catalog()
 
-    if (!c) {
-      return byNode
-    }
-
-    for (const issue of validate(c, nodes())) {
+    for (const issue of validate(catalog(), nodes())) {
       const list = byNode.get(issue.id)
 
       if (list) {
@@ -399,7 +376,7 @@ function TreeRow(props: {
 
   const row = createMemo(() => props.row)
   const issues = createMemo(() => props.issues, undefined, {
-    equals: sameIssues,
+    equals: compareDeep,
   })
   const id = row().node.id
   const node = () => row().node

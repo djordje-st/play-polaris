@@ -2,10 +2,11 @@
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { catalogs, resetEditor, selectedNode } from '../test/editor'
+import { POLARIS_SCRIPT } from '../polaris/catalog'
 import { TEMPLATES } from '../polaris/library'
 import { toHTML, exportPage } from './codegen'
 import { componentName, fileName } from './names'
-import { locate, textOf } from './model'
+import { APP_HOME_VERSIONS, locate, textOf } from './model'
 import * as store from './store'
 
 beforeEach(() => {
@@ -103,8 +104,6 @@ test('restores snapshots, falls back from removed pages, and clears old history'
   expect(store.editor.state.doc.version).toBe('v2')
   store.undo()
   store.redo()
-  expect(store.currentPage()).toBe(original)
-  store.applySnapshot({ ...snapshot, pages: [] })
   expect(store.currentPage()).toBe(original)
   store.initWorkspace({ ...snapshot, pageId: other.id }, catalogs.v2)
   expect(store.currentPage().id).toBe(original.id)
@@ -255,7 +254,7 @@ test('catalog loading retries failures and caches successful manifests', async (
   expect(() => store.catalog()).toThrow('not loaded')
 })
 
-test.each(['v1', 'v2'] as const)(
+test.each(APP_HOME_VERSIONS)(
   'exports full documents and typed JSX for %s',
   version => {
     resetEditor(
@@ -278,7 +277,7 @@ test.each(['v1', 'v2'] as const)(
 
     expect(code).toContain('<title>&lt;Title&gt;</title>')
     expect(code).toContain('app-bridge.js')
-    expect(code).toContain(version === 'v1' ? 'polaris-1.js' : 'polaris-2.js')
+    expect(code).toContain(POLARIS_SCRIPT[version])
     expect(
       exportPage(store.currentPage(), version, catalogs[version], {
         ...options,

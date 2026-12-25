@@ -73,7 +73,7 @@ function attrTokens(
         ]
       }
 
-      const quoted = /["\\\n]/.test(value)
+      const quoted = /["\\\n]|&[#\w]+;/.test(value)
 
       return [
         { kind: 'attr', text: name },
@@ -94,8 +94,9 @@ function attrTokens(
 const width = (tokens: Array<Token>) =>
   tokens.reduce((n, t) => n + t.text.length, 0)
 
+// JSX decodes entities in plain text and attributes, but not in expressions.
 function textToken(text: string, format: Format): Token {
-  if (format === 'jsx' && /[{}<>]/.test(text)) {
+  if (format === 'jsx' && /[{}<>]|&[#\w]+;/.test(text)) {
     return { kind: 'text', text: `{${JSON.stringify(text)}}` }
   }
 

@@ -19,7 +19,7 @@ Describe the actual behavior and what you expected instead.
 
 - Browser and version:
 - Operating system:
-- Polaris version (v1 or v2):
+- Polaris version (v1, v2 or v2.1 RC):
 - Hosted URL or local commit:
 
 ## Example or screenshots

@@ -7,6 +7,7 @@ import { mount, button, input, submit } from '../test/dom'
 import { resetEditor, selectedNode } from '../test/editor'
 import * as store from '../editor/store'
 import { toHTML } from '../editor/codegen'
+import { APP_HOME_VERSIONS } from '../editor/model'
 import { dndPlugins, dndSensors } from '../editor/dnd'
 import { Inspector } from './Inspector'
 import { Sidebar } from './Sidebar'
@@ -98,7 +99,7 @@ test('inspector keeps controls, order and focus stable while editing and resetti
   )
 })
 
-test.each(['v1', 'v2'] as const)(
+test.each(APP_HOME_VERSIONS)(
   'inspector uses selects for every fixed choice in %s',
   version => {
     resetEditor(
@@ -416,6 +417,9 @@ test('dialogs react to open changes and backdrop clicks', () => {
   expect(root.querySelector('dialog')!.open).toBe(false)
   setOpen(true)
   expect(root.querySelector('dialog')!.open).toBe(true)
+  root
+    .querySelector('dialog')!
+    .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
   root.querySelector('dialog')!.click()
   expect(close).toHaveBeenCalled()
   expect(root.querySelector('dialog')!.open).toBe(false)
@@ -478,6 +482,24 @@ test('export downloads HTML, untyped JSX and a ZIP containing every selected pag
   expect(Object.keys(archive)).toEqual(['test-page.html', 'test-page-2.html'])
   expect(strFromU8(archive['test-page-2.html']!)).toContain('Second')
   expect(createURL).toHaveBeenCalledTimes(3)
+})
+
+test('every page gets its own file when a numbered name is already taken', () => {
+  store.renamePage('page', 'Home')
+  store.addPage('Home!', [])
+  store.addPage('Home 2', [])
+
+  const root = mount(() => (
+    <ExportDialog
+      open
+      onClose={() => {}}
+    />
+  ))
+
+  button('All (3)', root).click()
+  expect(
+    [...root.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)
+  ).toEqual(['home.html', 'home-2.html', 'home-2-2.html'])
 })
 
 test('sidebar menus rename, cancel, duplicate, export and delete pages', () => {
@@ -693,4 +715,25 @@ test('popover menus position within the viewport and dismiss after an action', (
   button('Dark', popover).click()
   expect(popover.matches(':popover-open')).toBe(false)
   expect(document.documentElement.classList.contains('dark')).toBe(true)
+})
+
+test('a drag that starts inside a dialog and ends on the backdrop keeps it open', () => {
+  const close = vi.fn()
+  const root = mount(() => (
+    <NewPageDialog
+      open
+      onClose={close}
+    />
+  ))
+  const dialog = root.querySelector('dialog')!
+  const press = (from: Element) => {
+    from.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    // The browser targets the click at the common ancestor: the dialog.
+    dialog.click()
+  }
+
+  press(dialog.querySelector('input')!)
+  expect(close).not.toHaveBeenCalled()
+  press(dialog)
+  expect(close).toHaveBeenCalledOnce()
 })

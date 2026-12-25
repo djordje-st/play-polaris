@@ -1,8 +1,32 @@
-import { PALETTE, docsUrl, entryFor } from '../polaris/library'
-import { RULES, describeSlot, placementError, validate } from '../polaris/rules'
-import { VERSION_LABEL } from '../polaris/catalog'
+import {
+  EXTENSION_TEMPLATES,
+  PALETTE,
+  TEMPLATES,
+  docsUrl,
+  entryFor,
+  templatesFor,
+} from '../polaris/library'
+import {
+  describeSlot,
+  parentsOf,
+  placementError,
+  validate,
+} from '../polaris/rules'
+import { POLARIS_SCRIPT, VERSION_LABEL } from '../polaris/catalog'
 import { exportPage, toHTML } from './codegen'
-import { isExtension, isText, locate, slotOf, textOf, walk } from './model'
+import {
+  APP_HOME_VERSIONS,
+  isAppHomeVersion,
+  contains,
+  countNodes,
+  isExtension,
+  isSafeAttr,
+  isText,
+  locate,
+  slotOf,
+  textOf,
+  walk,
+} from './model'
 import { inspectPreview, screenshotPreview } from './preview'
 import {
   addPage,
@@ -35,10 +59,11 @@ import {
   setMode,
   setViewport,
   setVersion,
+  starterCatalog,
   undo,
   uniquePageName,
 } from './store'
-import type { TreeNode } from './model'
+import type { TreeNode, Version } from './model'
 
 // Support document.modelContext and the navigator.modelContext used by earlier builds and polyfills.
 
@@ -54,7 +79,7 @@ type ToolResult = {
 
 type ToolDef = {
   name: string
-  title?: string
+  title: string
   description: string
   inputSchema: JSONSchema
   annotations?: { readOnlyHint?: boolean; consequentialHint?: boolean }
@@ -83,24 +108,79 @@ function fail(message: string): never {
 }
 
 const str = (v: unknown, name: string) =>
-  typeof v === 'string' && v ? v : fail(`“${name}” must be a non-empty string`)
+  typeof v === 'string' && v.trim()
+    ? v
+    : fail(`“${name}” must be a non-empty string`)
 
 const optStr = (v: unknown, name: string) =>
   v === undefined ? undefined : str(v, name)
 
-/** Agents edit what the user is looking at, so targeting a page opens it. */
-function page(pageId: unknown) {
-  if (pageId !== undefined) {
-    const id = str(pageId, 'pageId')
+const VIEW_ONLY =
+  'This tab is view-only because the workspace is open in another tab. Use that tab, or choose “Edit here instead” in this one.'
 
-    if (!editor.state.doc.pages.some(p => p.id === id)) {
-      fail(`No page with id “${id}”. Call get_workspace for page ids.`)
-    }
-
-    openPage(id)
+function findPage(pageId: unknown) {
+  if (pageId === undefined) {
+    return currentPage()
   }
 
+  const id = str(pageId, 'pageId')
+
+  return (
+    editor.state.doc.pages.find(p => p.id === id) ??
+    fail(`No page with id “${id}”. Call get_workspace for page ids.`)
+  )
+}
+
+/** Agents edit what the user is looking at, so editing a page opens it. */
+function page(pageId: unknown) {
+  openPage(findPage(pageId).id)
+
   return currentPage()
+}
+
+const TEMPLATE_IDS = [
+  ...new Set([...TEMPLATES, ...EXTENSION_TEMPLATES].map(t => t.id)),
+]
+
+const TEMPLATE_HELP = `App Home: ${TEMPLATES.map(t => t.id).join(', ')}. Checkout and customer accounts: ${EXTENSION_TEMPLATES.map(t => t.id).join(', ')}. Defaults to blank.`
+
+function templateFor(version: Version, input: unknown) {
+  const id = optStr(input, 'template') ?? 'blank'
+  const all = templatesFor(version)
+
+  return (
+    all.find(t => t.id === id) ??
+    fail(
+      `No template “${id}” for ${VERSION_LABEL[version]}. Use one of: ${all.map(t => t.id).join(', ')}.`
+    )
+  )
+}
+
+/** Where insert_html and move_node put things; the index is clamped. */
+function destination(
+  nodes: Array<TreeNode>,
+  parentId: string | null,
+  input: Record<string, unknown>
+) {
+  const parent = parentId ? locate(nodes, parentId)?.node : null
+
+  if (parent === undefined || (parent && isText(parent))) {
+    fail(`No component with id “${parentId}” on this page`)
+  }
+
+  const count = (parent?.children ?? nodes).length
+
+  return {
+    parentTag: parent?.tag ?? null,
+    at: {
+      parentId,
+      index:
+        typeof input.index === 'number'
+          ? Math.max(0, Math.min(count, Math.floor(input.index)))
+          : count,
+      slot: optStr(input.slot, 'slot') ?? '',
+    },
+  }
 }
 
 const noRoom = () =>
@@ -152,13 +232,11 @@ const TOOLS: Array<
             })),
         polarisVersion: isExtension(s.doc.version)
           ? `${VERSION_LABEL[s.doc.version]} UI extensions (preview uses stand-in components)`
-          : s.doc.version === 'v1'
-            ? 'v1 (polaris-1.js)'
-            : 'v2 (polaris-2.js)',
+          : `${s.doc.version} (${POLARIS_SCRIPT[s.doc.version].split('/').pop()})`,
         pages: s.doc.pages.map(p => ({
           id: p.id,
           name: p.name,
-          componentCount: countElements(p.nodes),
+          componentCount: countNodes(p.nodes),
         })),
         openPageId: s.pageId,
         selectedId: s.selectedId,
@@ -341,7 +419,7 @@ const TOOLS: Array<
         fail('attrs must be an object of string or boolean values')
       }
 
-      const p = page(input.pageId)
+      const p = findPage(input.pageId)
       const matches: Array<{
         id: string
         tag: string
@@ -481,7 +559,7 @@ const TOOLS: Array<
       return {
         tag,
         description: entryFor(tag)?.blurb,
-        mustBeInside: RULES[tag]?.parents,
+        mustBeInside: parentsOf(tag, catalog()),
         properties: spec.props.map(p => ({
           name: p.name,
           type: p.kind,
@@ -512,7 +590,7 @@ const TOOLS: Array<
     inputSchema: { type: 'object', properties: { pageId: PAGE_ID } },
     annotations: { readOnlyHint: true },
     run: input => {
-      const p = page(input.pageId)
+      const p = findPage(input.pageId)
 
       return {
         id: p.id,
@@ -532,7 +610,7 @@ const TOOLS: Array<
     name: 'create_page',
     title: 'Create page',
     description:
-      'Adds a page and opens it. Optionally seed it with HTML, or with a template: blank, home, index, details, settings, empty.',
+      'Adds a page and opens it. Optionally seed it with HTML, or with a template.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -543,22 +621,23 @@ const TOOLS: Array<
         },
         template: {
           type: 'string',
-          enum: ['blank', 'home', 'index', 'details', 'settings', 'empty'],
+          enum: TEMPLATE_IDS,
+          description: TEMPLATE_HELP,
         },
       },
       required: ['name'],
     },
     summary: input => String(input.name),
     run: input => {
-      const name = uniquePageName(str(input.name, 'name'))
+      const name = uniquePageName(str(input.name, 'name').trim())
       const html = optStr(input.html, 'html')
+      const template = html
+        ? undefined
+        : templateFor(editor.state.doc.version, input.template)
       const parsed = html
         ? parse(html)
-        : {
-            nodes: fromTemplate(String(input.template ?? 'blank'), name),
-            skipped: [],
-          }
-      const p = addPage(name, parsed.nodes)
+        : { nodes: fromTemplate(template!.id, name), skipped: [] }
+      const p = addPage(name, parsed.nodes, template?.target)
 
       return {
         pageId: p.id,
@@ -577,7 +656,7 @@ const TOOLS: Array<
       properties: { pageId: PAGE_ID },
       required: ['pageId'],
     },
-    run: input => ({ opened: page(input.pageId).id }),
+    run: input => ({ opened: page(str(input.pageId, 'pageId')).id }),
   },
   {
     name: 'rename_page',
@@ -590,9 +669,9 @@ const TOOLS: Array<
     },
     summary: input => String(input.name),
     run: input => {
-      const p = page(input.pageId)
+      const p = page(str(input.pageId, 'pageId'))
 
-      renamePage(p.id, str(input.name, 'name'))
+      renamePage(p.id, str(input.name, 'name').trim())
 
       return { renamed: p.id }
     },
@@ -608,7 +687,7 @@ const TOOLS: Array<
     },
     annotations: { consequentialHint: true },
     run: input => {
-      const p = page(input.pageId)
+      const p = page(str(input.pageId, 'pageId'))
 
       if (editor.state.doc.pages.length < 2) {
         fail("Can't delete the only page")
@@ -623,21 +702,28 @@ const TOOLS: Array<
     name: 'create_project',
     title: 'Create project',
     description:
-      'Creates a project (a separate set of pages with its own Polaris version) and opens it. It starts with one "Home" page from a template: blank, home, index, details, settings, empty. Saved components are shared by all projects.',
+      'Creates a project (a separate set of pages with its own Polaris version) and opens it. It starts with one page from a template. Saved components are shared by all projects.',
     inputSchema: {
       type: 'object',
       properties: {
         name: { type: 'string' },
-        polarisVersion: { type: 'string', enum: ['v1', 'v2'] },
+        polarisVersion: { type: 'string', enum: APP_HOME_VERSIONS },
         template: {
           type: 'string',
-          enum: ['blank', 'home', 'index', 'details', 'settings', 'empty'],
+          enum: TEMPLATE_IDS,
+          description: TEMPLATE_HELP,
         },
       },
       required: ['name'],
     },
     summary: input => String(input.name),
-    run: input => {
+    run: async input => {
+      const version = isAppHomeVersion(input.polarisVersion)
+        ? input.polarisVersion
+        : editor.state.doc.version
+      const template = templateFor(version, input.template).id
+      const c = await starterCatalog(version)
+
       noRoom()
 
       const name = str(input.name, 'name').trim()
@@ -650,15 +736,7 @@ const TOOLS: Array<
         fail(`A project named “${name}” already exists.`)
       }
 
-      const version =
-        input.polarisVersion === 'v1' || input.polarisVersion === 'v2'
-          ? input.polarisVersion
-          : editor.state.doc.version
-      const p = createProject({
-        name,
-        version,
-        template: String(input.template ?? 'blank'),
-      })!
+      const p = createProject({ name, version, template }, c) ?? fail(VIEW_ONLY)
 
       return { projectId: p.id, pageId: p.pageId, polarisVersion: version }
     },
@@ -728,28 +806,16 @@ const TOOLS: Array<
     run: input => {
       const p = page(input.pageId)
       const parentId = optStr(input.parentId, 'parentId') ?? null
-      const parent = parentId ? locate(p.nodes, parentId)?.node : null
-
-      if (parentId && (!parent || isText(parent))) {
-        fail(`No component with id “${parentId}” on this page`)
-      }
-
-      const siblings = parent && !isText(parent) ? parent.children : p.nodes
-      const index =
-        typeof input.index === 'number'
-          ? Math.max(0, Math.min(siblings.length, Math.floor(input.index)))
-          : siblings.length
-      const slot = optStr(input.slot, 'slot') ?? ''
+      const { at } = destination(p.nodes, parentId, input)
       const { nodes, skipped } = parse(str(input.html, 'html'))
 
       if (!nodes.length) {
         fail('The HTML contained no Polaris components')
       }
 
-      const placed = insertAt(nodes, { parentId, index, slot })
-      const ids = new Set(placed.map(n => n.id))
-      const issues = validate(catalog(), currentPage().nodes).filter(
-        i => ids.has(i.id) || isInside(placed, i.id)
+      const placed = insertAt(nodes, at)
+      const issues = validate(catalog(), currentPage().nodes).filter(i =>
+        locate(placed, i.id)
       )
 
       return {
@@ -816,26 +882,36 @@ const TOOLS: Array<
           fail('Text nodes have no attributes; pass text instead')
         }
 
-        if (typeof input.attrs !== 'object' || input.attrs === null) {
+        if (
+          typeof input.attrs !== 'object' ||
+          input.attrs === null ||
+          Array.isArray(input.attrs)
+        ) {
           fail('attrs must be an object')
         }
 
-        for (const [name, value] of Object.entries(
-          input.attrs as Record<string, unknown>
-        )) {
-          if (/^on/i.test(name)) {
-            fail('Event handler attributes are not allowed')
-          }
+        const attrs = Object.entries(input.attrs).map(
+          ([name, value]: [string, unknown]) =>
+            [
+              name,
+              value === null || value === false
+                ? null
+                : value === true || String(value),
+            ] as const
+        )
+        // Check them all first, so a refused call changes nothing.
+        const unsafe = attrs.find(
+          ([name, value]) => value !== null && !isSafeAttr(name, value)
+        )
 
-          setAttr(
-            id,
-            name,
-            value === null || value === false
-              ? null
-              : value === true
-                ? true
-                : String(value)
+        if (unsafe) {
+          fail(
+            `Attribute “${unsafe[0]}” is not allowed: no event handlers, script URLs or malformed names`
           )
+        }
+
+        for (const [name, value] of attrs) {
+          setAttr(id, name, value)
         }
       }
 
@@ -876,24 +952,15 @@ const TOOLS: Array<
       const node = locate(p.nodes, id)?.node ?? fail(`No node with id “${id}”`)
       const parentId =
         input.parentId === null ? null : str(input.parentId, 'parentId')
-      const parent = parentId ? locate(p.nodes, parentId)?.node : null
 
-      if (parentId && (!parent || isText(parent))) {
-        fail(`No component with id “${parentId}”`)
+      if (parentId && (parentId === id || contains(node, parentId))) {
+        fail("Can't move a component into itself")
       }
 
-      const slot = optStr(input.slot, 'slot') ?? ''
-      const problem = placementError(
-        catalog(),
-        parent && !isText(parent) ? parent.tag : null,
-        slot,
-        node.tag
-      )
-      const siblings = parent && !isText(parent) ? parent.children : p.nodes
-      const index =
-        typeof input.index === 'number' ? input.index : siblings.length
+      const { parentTag, at } = destination(p.nodes, parentId, input)
+      const problem = placementError(catalog(), parentTag, at.slot, node.tag)
 
-      move(id, { parentId, index, slot })
+      move(id, at)
 
       return { moved: id, warning: problem ?? undefined }
     },
@@ -981,7 +1048,7 @@ const TOOLS: Array<
     },
     summary: input => String(input.name),
     run: input => {
-      const name = str(input.name, 'name')
+      const name = str(input.name, 'name').trim()
 
       if (
         editor.state.presets.some(
@@ -1023,7 +1090,7 @@ const TOOLS: Array<
     inputSchema: { type: 'object', properties: { pageId: PAGE_ID } },
     annotations: { readOnlyHint: true },
     run: input => {
-      const p = page(input.pageId)
+      const p = findPage(input.pageId)
       const issues = validate(catalog(), p.nodes).map(i => ({
         ...i,
         tag: locate(p.nodes, i.id)?.node.tag,
@@ -1036,14 +1103,15 @@ const TOOLS: Array<
     name: 'export_code',
     title: 'Export code',
     description:
-      'Returns a page as an HTML document/fragment or a React JSX component.',
+      'Returns a page as an HTML document/fragment, or as a React JSX component (a Preact module for checkout and customer account extensions).',
     inputSchema: {
       type: 'object',
       properties: {
         format: { type: 'string', enum: ['html', 'jsx'] },
         document: {
           type: 'boolean',
-          description: 'HTML only: full document with the Polaris script tag',
+          description:
+            'HTML only: full document with the Polaris script tag. Not for checkout and customer accounts.',
         },
         pageId: PAGE_ID,
       },
@@ -1058,7 +1126,17 @@ const TOOLS: Array<
             ? 'html'
             : fail('format must be "html" or "jsx"')
 
-      const p = page(input.pageId)
+      if (
+        format === 'html' &&
+        input.document === true &&
+        isExtension(editor.state.doc.version)
+      ) {
+        fail(
+          'Extensions have no HTML document. Use format "jsx", or leave out document for a fragment.'
+        )
+      }
+
+      const p = findPage(input.pageId)
 
       return exportPage(p, editor.state.doc.version, catalog(), {
         format,
@@ -1072,18 +1150,23 @@ const TOOLS: Array<
     name: 'set_polaris_version',
     title: 'Switch Polaris version',
     description:
-      'Switches the preview between Polaris web components v1 and v2 (new admin design).',
+      'Switches the preview between Polaris web components v1, v2 (new admin design) and v2.1-rc (release candidate). Not for checkout or customer account projects.',
     inputSchema: {
       type: 'object',
-      properties: { version: { type: 'string', enum: ['v1', 'v2'] } },
+      properties: { version: { type: 'string', enum: APP_HOME_VERSIONS } },
       required: ['version'],
     },
     summary: input => String(input.version),
     run: input => {
-      const v =
-        input.version === 'v1' || input.version === 'v2'
-          ? input.version
-          : fail('version must be "v1" or "v2"')
+      const v = isAppHomeVersion(input.version)
+        ? input.version
+        : fail(`version must be one of ${APP_HOME_VERSIONS.join(', ')}`)
+
+      if (isExtension(editor.state.doc.version)) {
+        fail(
+          'This is a checkout or customer account project. Use open_project or create_project for App Home.'
+        )
+      }
 
       setVersion(v)
 
@@ -1092,31 +1175,14 @@ const TOOLS: Array<
   },
 ]
 
-function countElements(nodes: Array<TreeNode>): number {
-  return nodes.reduce(
-    (n, c) => (isText(c) ? n : n + 1 + countElements(c.children)),
-    0
-  )
-}
-
-function isInside(nodes: Array<TreeNode>, id: string): boolean {
-  return nodes.some(
-    n =>
-      !isText(n) &&
-      (n.children.some(c => c.id === id) || isInside(n.children, id))
-  )
-}
-
 export const TOOL_NAMES = TOOLS.map(t => ({
   name: t.name,
-  title: t.title ?? t.name,
+  title: t.title,
   readOnly: !!t.annotations?.readOnlyHint,
 }))
 
 export const modelContext = () =>
-  typeof document === 'undefined'
-    ? undefined
-    : (document.modelContext ?? navigator.modelContext)
+  document.modelContext ?? navigator.modelContext
 
 export function registerWebMCP(): (() => void) | null {
   const mc = modelContext()
@@ -1139,14 +1205,12 @@ export function registerWebMCP(): (() => void) | null {
 
         try {
           if (!t.annotations?.readOnlyHint && !canEdit()) {
-            fail(
-              'This tab is view-only because the workspace is open in another tab. Use that tab, or choose “Edit here instead” in this one.'
-            )
+            fail(VIEW_ONLY)
           }
 
           const result = await t.run(args)
 
-          logAgent(t.title ?? t.name, t.summary?.(args) ?? '', true)
+          logAgent(t.title, t.summary?.(args) ?? '', true)
 
           if (result && typeof result === 'object' && 'content' in result) {
             return result as ToolResult
@@ -1169,7 +1233,7 @@ export function registerWebMCP(): (() => void) | null {
               ? e.message
               : `Unexpected error: ${(e as Error).message}`
 
-          logAgent(t.title ?? t.name, message, false)
+          logAgent(t.title, message, false)
 
           return { content: [{ type: 'text', text: message }], isError: true }
         }

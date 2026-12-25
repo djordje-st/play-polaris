@@ -1,20 +1,15 @@
 import { isDark, setTheme, themePref } from '../editor/theme'
-import { Icon, Menu } from './ui'
+import { IconButton, Menu } from './ui'
 
 export function ThemeMenu() {
   return (
     <Menu
-      align="end"
       trigger={attrs => (
-        <button
+        <IconButton
           {...attrs}
-          type="button"
-          aria-label="Theme"
-          title="Theme"
-          class="grid size-8 place-items-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"
-        >
-          <Icon name={isDark() ? 'moon' : 'sun'} />
-        </button>
+          icon={isDark() ? 'moon' : 'sun'}
+          label="Theme"
+        />
       )}
       items={[
         {

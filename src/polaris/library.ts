@@ -12,6 +12,8 @@ type Entry = {
   extPreset?: string
   /** Only exists on the extension surfaces. */
   extension?: true
+  /** On App Home, only in the 2.1 release candidate. */
+  rc?: true
 }
 
 const IMG = 'https://cdn.shopify.com/static/sample-images'
@@ -133,6 +135,15 @@ export const PALETTE: Array<{ name: string; items: Array<Entry> }> = [
         docs: 'typography-and-content/number',
         preset: /* HTML */ `
           <s-number>1,284</s-number>
+        `,
+      },
+      {
+        tag: 's-number-display',
+        rc: true,
+        blurb: 'Featured number, such as a dashboard total',
+        docs: 'typography-and-content/number-display',
+        preset: /* HTML */ `
+          <s-number-display>$1,234.56</s-number-display>
         `,
       },
       {
@@ -399,7 +410,7 @@ export const PALETTE: Array<{ name: string; items: Array<Entry> }> = [
       },
       {
         tag: 's-phone-field',
-        extension: true,
+        rc: true,
         blurb: 'Phone number input',
         docs: 'forms/phone-field',
         preset: /* HTML */ `
@@ -623,6 +634,187 @@ export const PALETTE: Array<{ name: string; items: Array<Entry> }> = [
           <s-drop-zone label="Upload files"></s-drop-zone>
         `,
       },
+      {
+        tag: 's-single-picker',
+        rc: true,
+        blurb: 'Searchable field for picking one option',
+        docs: 'forms/single-picker',
+        preset: /* HTML */ `
+          <s-single-picker label="Picker">
+            <s-picker-option value="1">Option 1</s-picker-option>
+            <s-picker-option value="2">Option 2</s-picker-option>
+            <s-picker-option value="3">Option 3</s-picker-option>
+          </s-single-picker>
+        `,
+      },
+      {
+        tag: 's-multi-picker',
+        rc: true,
+        blurb: 'Searchable field for picking several options',
+        docs: 'forms/multi-picker',
+        preset: /* HTML */ `
+          <s-multi-picker label="Picker">
+            <s-picker-option value="1">Option 1</s-picker-option>
+            <s-picker-option value="2">Option 2</s-picker-option>
+            <s-picker-option value="3">Option 3</s-picker-option>
+          </s-multi-picker>
+        `,
+      },
+      {
+        tag: 's-picker-option',
+        rc: true,
+        blurb: 'An option inside a picker or table filter',
+        docs: 'forms/single-picker',
+        preset: /* HTML */ `
+          <s-picker-option value="option">Option</s-picker-option>
+        `,
+      },
+      {
+        tag: 's-picker-option-group',
+        rc: true,
+        blurb: 'Labelled group of options inside a picker',
+        docs: 'forms/single-picker',
+        preset: /* HTML */ `
+          <s-picker-option-group label="Group">
+            <s-picker-option value="a">Option A</s-picker-option>
+            <s-picker-option value="b">Option B</s-picker-option>
+          </s-picker-option-group>
+        `,
+      },
+      {
+        tag: 's-picker-action',
+        rc: true,
+        blurb: 'Action below a picker’s options',
+        docs: 'forms/single-picker',
+        preset: /* HTML */ `
+          <s-picker-action slot="secondary-actions">
+            Manage options
+          </s-picker-action>
+        `,
+      },
+      {
+        tag: 's-boolean-picker',
+        rc: true,
+        blurb: 'Choose true, false or not set',
+        docs: 'forms/boolean-picker',
+        preset: /* HTML */ `
+          <s-boolean-picker
+            label="Gift card"
+            trueLabel="Yes"
+            falseLabel="No"
+          ></s-boolean-picker>
+        `,
+      },
+      {
+        tag: 's-segmented-control',
+        rc: true,
+        blurb: 'One choice from a row of segments',
+        docs: 'forms/segmented-control',
+        preset: /* HTML */ `
+          <s-segmented-control accessibilityLabel="Period">
+            <s-segmented-control-item
+              value="day"
+              selected
+            >
+              Day
+            </s-segmented-control-item>
+            <s-segmented-control-item value="week">
+              Week
+            </s-segmented-control-item>
+            <s-segmented-control-item value="month">
+              Month
+            </s-segmented-control-item>
+          </s-segmented-control>
+        `,
+      },
+      {
+        tag: 's-segmented-control-item',
+        rc: true,
+        blurb: 'A segment inside a segmented control',
+        docs: 'forms/segmented-control',
+        preset: /* HTML */ `
+          <s-segmented-control-item value="segment">
+            Segment
+          </s-segmented-control-item>
+        `,
+      },
+      {
+        tag: 's-quick-text-field',
+        rc: true,
+        blurb: 'Edit a text value in place',
+        docs: 'forms/quick-text-field',
+        preset: /* HTML */ `
+          <s-quick-text-field
+            label="Title"
+            value="Spring collection"
+          ></s-quick-text-field>
+        `,
+      },
+      {
+        tag: 's-quick-number-field',
+        rc: true,
+        blurb: 'Edit a number in place',
+        docs: 'forms/quick-number-field',
+        preset: /* HTML */ `
+          <s-quick-number-field
+            label="Quantity"
+            value="12"
+          ></s-quick-number-field>
+        `,
+      },
+      {
+        tag: 's-quick-money-field',
+        rc: true,
+        blurb: 'Edit an amount of money in place',
+        docs: 'forms/quick-money-field',
+        preset: /* HTML */ `
+          <s-quick-money-field
+            label="Price"
+            currencyCode="USD"
+            value="29.99"
+          ></s-quick-money-field>
+        `,
+      },
+      {
+        tag: 's-quick-single-picker-field',
+        rc: true,
+        blurb: 'Change one choice in place',
+        docs: 'forms/quick-single-picker-field',
+        preset: /* HTML */ `
+          <s-quick-single-picker-field label="Status">
+            <s-picker-option
+              value="active"
+              selected
+            >
+              Active
+            </s-picker-option>
+            <s-picker-option value="draft">Draft</s-picker-option>
+          </s-quick-single-picker-field>
+        `,
+      },
+      {
+        tag: 's-code-field',
+        rc: true,
+        blurb: 'Single-line input for code',
+        docs: 'forms/code-field',
+        preset: /* HTML */ `
+          <s-code-field label="Code"></s-code-field>
+        `,
+      },
+      {
+        tag: 's-code-area',
+        rc: true,
+        blurb: 'Multi-line input for code, with JSON colors',
+        docs: 'forms/code-area',
+        preset: /* HTML */ `
+          <s-code-area
+            label="Code"
+            language="json"
+            rows="4"
+            lineNumbers
+          ></s-code-area>
+        `,
+      },
     ],
   },
   {
@@ -706,6 +898,115 @@ export const PALETTE: Array<{ name: string; items: Array<Entry> }> = [
         docs: 'layout-and-structure/table',
         preset: /* HTML */ `
           <s-table-cell>Cell</s-table-cell>
+        `,
+      },
+      {
+        tag: 's-table-row-group',
+        rc: true,
+        blurb: 'A parent row with nested child rows',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-row-group defaultOpen>
+            <s-table-row><s-table-cell>Parent</s-table-cell></s-table-row>
+            <s-table-row><s-table-cell>Child</s-table-cell></s-table-row>
+          </s-table-row-group>
+        `,
+      },
+      {
+        tag: 's-table-filters',
+        rc: true,
+        blurb: 'Search, filter chips and saved views above a table',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-filters
+            slot="filters"
+            accessibilityLabel="Search and filter"
+            placeholder="Search"
+          >
+            <s-table-list-filter
+              name="status"
+              label="Status"
+            >
+              <s-picker-option value="active">Active</s-picker-option>
+              <s-picker-option value="draft">Draft</s-picker-option>
+            </s-table-list-filter>
+          </s-table-filters>
+        `,
+      },
+      {
+        tag: 's-table-list-filter',
+        rc: true,
+        blurb: 'Filter by values from a list',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-list-filter
+            name="status"
+            label="Status"
+          >
+            <s-picker-option value="active">Active</s-picker-option>
+            <s-picker-option value="draft">Draft</s-picker-option>
+          </s-table-list-filter>
+        `,
+      },
+      {
+        tag: 's-table-date-filter',
+        rc: true,
+        blurb: 'Filter by a date or date range',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-date-filter
+            name="created"
+            label="Created"
+          >
+            <s-picker-option value="today">Today</s-picker-option>
+            <s-picker-option value="last_7_days">Last 7 days</s-picker-option>
+          </s-table-date-filter>
+        `,
+      },
+      {
+        tag: 's-table-text-filter',
+        rc: true,
+        blurb: 'Filter by typed text',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-text-filter
+            name="tag"
+            label="Tagged with"
+          ></s-table-text-filter>
+        `,
+      },
+      {
+        tag: 's-table-number-filter',
+        rc: true,
+        blurb: 'Filter by a number or range',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-number-filter
+            name="stock"
+            label="In stock"
+          ></s-table-number-filter>
+        `,
+      },
+      {
+        tag: 's-table-money-filter',
+        rc: true,
+        blurb: 'Filter by an amount of money',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-money-filter
+            name="total"
+            label="Total"
+            currencyCode="USD"
+          ></s-table-money-filter>
+        `,
+      },
+      {
+        tag: 's-table-view',
+        rc: true,
+        blurb: 'A saved view inside table filters',
+        docs: 'layout-and-structure/table',
+        preset: /* HTML */ `
+          <s-table-view value="all">All</s-table-view>
         `,
       },
     ],
@@ -829,7 +1130,7 @@ export const PALETTE: Array<{ name: string; items: Array<Entry> }> = [
       },
       {
         tag: 's-payment-icon',
-        extension: true,
+        rc: true,
         blurb: 'Logo of a payment method',
         docs: 'media-and-visuals/payment-icon',
         preset: /* HTML */ `
@@ -1023,13 +1324,18 @@ export const entryFor = (tag: string) => ENTRIES.get(tag)
 const DOCS_API: Record<Version, string> = {
   v1: 'app-home/v1.1',
   v2: 'app-home/latest',
+  'v2.1-rc': 'app-home/v2.1-rc',
   checkout: 'checkout-ui-extensions/latest',
   'customer-account': 'customer-account-ui-extensions/latest',
 }
 
 export function docsUrl(tag: string, version: Version) {
   const entry = ENTRIES.get(tag)
-  const path = (isExtension(version) && entry?.extDocs) || entry?.docs
+  // 2.1 documents components that earlier App Home references leave out.
+  const path =
+    version === 'v2.1-rc'
+      ? (entry?.docs ?? entry?.extDocs)
+      : (isExtension(version) && entry?.extDocs) || entry?.docs
 
   if (!path) {
     return null
@@ -1052,25 +1358,22 @@ type Template = {
   id: string
   name: string
   blurb: string
-  description: string
   html: string
   /** Extension target the starter is meant for. */
   target?: string
 }
 
-const EXTENSION_TEMPLATES: Array<Template> = [
+export const EXTENSION_TEMPLATES: Array<Template> = [
   {
     id: 'blank',
     name: 'Blank',
     blurb: 'An empty extension to build from scratch',
-    description: 'An extension with no components.',
     html: '',
   },
   {
     id: 'notice',
     name: 'Notice',
     blurb: 'A banner with a short message',
-    description: 'An info banner with a heading, a message and a link.',
     html: /* HTML */ `
       <s-banner
         heading="Free returns for 30 days"
@@ -1085,8 +1388,6 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'offer',
     name: 'Product offer',
     blurb: 'An add-on with a button',
-    description:
-      'A bordered offer with a product thumbnail, name, price and an Add button.',
     html: /* HTML */ `
       <s-stack gap="base">
         <s-heading>You might also like</s-heading>
@@ -1115,8 +1416,6 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'field',
     name: 'Custom field',
     blurb: 'Collect an extra detail',
-    description:
-      'A heading, a text area for delivery instructions and a consent checkbox.',
     html: /* HTML */ `
       <s-stack gap="base">
         <s-heading>Delivery instructions</s-heading>
@@ -1136,8 +1435,6 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'page',
     name: 'Full page',
     blurb: 'A new page in customer accounts',
-    description:
-      'A full customer account page with a heading, a primary action and two sections.',
     target: 'customer-account.page.render',
     html: /* HTML */ `
       <s-page
@@ -1174,7 +1471,7 @@ export const templatesFor = (version: Version) =>
     ? TEMPLATES
     : EXTENSION_TEMPLATES.filter(t => !t.target || t.target.startsWith(version))
 
-export const TEMPLATES: Array<Template> = [
+export const TEMPLATES: Array<Template & { description: string }> = [
   {
     id: 'blank',
     name: 'Blank',

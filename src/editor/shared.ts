@@ -92,7 +92,7 @@ export class SharedDocument {
   readonly doc = new Y.Doc()
   readonly records = this.doc.getMap<RecordValue>('nodes')
   readonly settings = this.doc.getMap<string>('settings')
-  readonly history = new Y.UndoManager(this.records, {
+  readonly history = new Y.UndoManager([this.records, this.settings], {
     trackedOrigins: new Set([this]),
     captureTimeout: 1500,
   })
@@ -108,11 +108,12 @@ export class SharedDocument {
     const prev = flatten(before)
     const next = flatten(after)
 
-    this.doc.transact(() => {
-      if (this.settings.get('version') !== after.version) {
-        this.settings.set('version', after.version)
-      }
+    // Outside the tracked transaction: undo never changes the version.
+    if (this.settings.get('version') !== after.version) {
+      this.settings.set('version', after.version)
+    }
 
+    this.doc.transact(() => {
       if (before.branding !== after.branding) {
         this.settings.set('branding', JSON.stringify(after.branding ?? {}))
       }
@@ -311,7 +312,6 @@ export class SharedDocument {
           const name = key.slice(5)
 
           return key.startsWith('attr:') &&
-            /^[\w-]+$/.test(name) &&
             (typeof value === 'string' || value === true) &&
             isSafeAttr(name, value)
             ? [[name, value]]

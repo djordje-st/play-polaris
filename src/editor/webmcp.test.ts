@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import manifestV2 from 'polaris-types-v2/custom-elements?raw'
 import { resetEditor, selectedNode } from '../test/editor'
 import {
   currentPage,
   dismissToast,
   editor,
+  openPage,
   select,
   setAccess,
   setRoom,
@@ -36,6 +38,7 @@ afterEach(() => {
   delete navigator.modelContext
   dismissToast()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 test('registers all tools, prefers document context, and cleans up', () => {
@@ -171,6 +174,10 @@ test('saves markup and selected nodes with duplicate-name protection', async () 
   expect(editor.state.doc.version).toBe('v2')
   expect((await invoke('get_workspace')).content[0].text).toContain(
     'polaris-2.js'
+  )
+  await invoke('set_polaris_version', { version: 'v2.1-rc' })
+  expect((await invoke('get_workspace')).content[0].text).toContain(
+    'v2.1-rc (polaris-2.1-rc.js)'
   )
 })
 
@@ -457,4 +464,182 @@ test('lists, creates and opens projects', async () => {
     projects: [],
   })
   setRoom(null)
+})
+
+test('create_project parses App Home templates with their own catalog', async () => {
+  resetEditor('<s-banner heading="Hi"></s-banner>', 'checkout')
+  vi.stubGlobal('fetch', async () => new Response(manifestV2))
+
+  const result = await invoke('create_project', {
+    name: 'Client',
+    polarisVersion: 'v2',
+    template: 'home',
+  })
+
+  expect(result.isError).toBeUndefined()
+  expect(editor.state.doc.version).toBe('v2')
+  expect(currentPage().nodes.map(n => n.tag)).toEqual(['s-page'])
+})
+
+test('set_polaris_version leaves extension projects on their surface', async () => {
+  resetEditor('<s-banner heading="Hi"></s-banner>', 'checkout')
+
+  const result = await invoke('set_polaris_version', { version: 'v2' })
+
+  expect(editor.state.doc.version).toBe('checkout')
+  expect(result.isError).toBe(true)
+  expect(result.content[0].text).toContain('open_project')
+})
+
+test('move_node refuses a move into itself and clamps the index', async () => {
+  resetEditor(
+    '<s-page><s-button slot="primary-action">Save</s-button><s-section><s-button>A</s-button><s-button>B</s-button><s-button>C</s-button></s-section></s-page>'
+  )
+
+  const before = currentPage().nodes
+  const [action, section] = selectedNode(before[0]!.id).children
+  const [, , c] = selectedNode(section!.id).children
+
+  for (const input of [
+    { id: action!.id, parentId: action!.id },
+    { id: section!.id, parentId: c!.id },
+  ]) {
+    const result = await invoke('move_node', input)
+
+    expect(currentPage().nodes).toBe(before)
+    expect(result.isError).toBe(true)
+  }
+
+  await invoke('move_node', { id: c!.id, parentId: section!.id, index: -1 })
+  expect(selectedNode(section!.id).children[0]!.id).toBe(c!.id)
+  await invoke('move_node', { id: c!.id, parentId: section!.id, index: 99 })
+  expect(selectedNode(section!.id).children[2]!.id).toBe(c!.id)
+  expect((await invoke('move_node', { id: c!.id })).isError).toBe(true)
+})
+
+test.each([
+  ['an event handler', { heading: 'Changed', onclick: 'bad()' }],
+  ['an unsafe URL', { heading: 'Changed', href: 'javascript:alert(1)' }],
+  ['a malformed name', { heading: 'Changed', 'foo bar': 'x' }],
+  ['an array', ['Changed']],
+])('update_node rejects %s without changing anything', async (_, attrs) => {
+  const before = currentPage().nodes
+  const result = await invoke('update_node', { id: before[0]!.id, attrs })
+
+  expect(currentPage().nodes).toBe(before)
+  expect(result.isError).toBe(true)
+})
+
+test('read-only tools leave the open page and the selection alone', async () => {
+  const other = currentPage().id
+
+  await invoke('create_page', { name: 'Open', template: 'home' })
+
+  const open = currentPage()
+
+  for (const [name, input] of [
+    ['get_page', {}],
+    ['find_nodes', { tag: 's-button' }],
+    ['validate_page', {}],
+    ['export_code', { format: 'html' }],
+  ] as const) {
+    openPage(open.id)
+    select(open.nodes[0]!.id)
+
+    const result = await invoke(name, { ...input, pageId: other })
+
+    expect(result.isError, name).toBeUndefined()
+    expect(editor.state.pageId, name).toBe(open.id)
+    expect(editor.state.selectedId, name).toBe(open.nodes[0]!.id)
+  }
+
+  expect(
+    (await invoke('get_page', { pageId: other })).content[0].text
+  ).toContain('Original')
+})
+
+test.each([
+  ['delete_page', {}],
+  ['delete_page', { page_id: 'typo' }],
+  ['rename_page', { name: 'Renamed' }],
+  ['open_page', {}],
+])('%s requires a page id', async (name, input) => {
+  await invoke('create_page', { name: 'Second', template: 'blank' })
+
+  const result = await invoke(name, input)
+
+  expect(editor.state.doc.pages.map(p => p.name)).toEqual([
+    'Test page',
+    'Second',
+  ])
+  expect(result.isError).toBe(true)
+  expect(result.content[0].text).toContain('pageId')
+})
+
+test('templates follow the surface, and unavailable ones are refused', async () => {
+  resetEditor('', 'customer-account')
+
+  for (const [name, input] of [
+    ['create_page', { name: 'Wrong', template: 'home' }],
+    ['create_project', { name: 'Wrong', template: 'home' }],
+    ['create_page', { name: 'Wrong', template: 'nope' }],
+  ] as const) {
+    const result = await invoke(name, input)
+
+    expect(result.isError, name).toBe(true)
+    expect(result.content[0].text).toContain('notice')
+  }
+
+  expect(editor.state.doc.pages).toHaveLength(1)
+  expect(editor.state.projects).toHaveLength(1)
+
+  await invoke('create_page', { name: 'Loyalty', template: 'page' })
+  expect(currentPage()).toMatchObject({
+    target: 'customer-account.page.render',
+    nodes: [{ tag: 's-page' }],
+  })
+  expect(tools.get('create_page')!.inputSchema).toMatchObject({
+    properties: { template: { enum: expect.arrayContaining(['notice']) } },
+  })
+})
+
+test('names are trimmed, and blank ones are refused', async () => {
+  const html = '<s-button>Saved</s-button>'
+
+  await invoke('save_component', { name: 'Card', html })
+  await invoke('create_page', { name: ' New ', template: 'blank' })
+  expect(currentPage().name).toBe('New')
+  await invoke('rename_page', { pageId: currentPage().id, name: ' Renamed ' })
+  expect(currentPage().name).toBe('Renamed')
+  expect(
+    (await invoke('save_component', { name: 'Card ', html })).isError
+  ).toBe(true)
+
+  for (const [name, input] of [
+    ['create_page', {}],
+    ['rename_page', { pageId: currentPage().id }],
+    ['save_component', { html }],
+    ['create_project', {}],
+  ] as const) {
+    expect((await invoke(name, { ...input, name: ' ' })).isError, name).toBe(
+      true
+    )
+  }
+
+  expect(editor.state.projects).toHaveLength(1)
+})
+
+test('export_code refuses an HTML document for extension pages', async () => {
+  resetEditor('<s-banner heading="Hi"></s-banner>', 'checkout')
+
+  const result = await invoke('export_code', { format: 'html', document: true })
+
+  expect(result.content[0].text).not.toContain('<script src="">')
+  expect(result.isError).toBe(true)
+  expect(
+    (await invoke('export_code', { format: 'html' })).content[0].text
+  ).toContain('<s-banner')
+  expect(
+    (await invoke('export_code', { format: 'jsx' })).content[0].text
+  ).toContain('@shopify/ui-extensions/preact')
 })

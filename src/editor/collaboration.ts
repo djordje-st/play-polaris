@@ -163,7 +163,8 @@ export function joinRoom(id: string) {
         'error',
         'This room exceeds the 1 MB sync limit. Export your pages to keep a copy.'
       )
-      socket.close(1009)
+      // Pages may only send 1000 or 3000-4999.
+      socket.close(4009)
 
       return
     }
@@ -192,10 +193,7 @@ export function joinRoom(id: string) {
 
     status('connecting')
 
-    const url = new URL(`/api/rooms/${id}`, location.href)
-
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    socket = new WebSocket(url)
+    socket = new WebSocket(`/api/rooms/${id}`)
     socket.binaryType = 'arraybuffer'
 
     socket.onopen = () => {
@@ -255,7 +253,7 @@ export function joinRoom(id: string) {
           'error',
           'Could not read an update from this room. Reload to reconnect.'
         )
-        socket?.close(1008)
+        socket?.close(4008)
       }
     }
 
@@ -270,8 +268,6 @@ export function joinRoom(id: string) {
       retry = setTimeout(connect, retryDelay)
       retryDelay = Math.min(retryDelay * 2, 10_000)
     }
-
-    socket.onerror = () => socket?.close()
   }
 
   void (async () => {
@@ -320,8 +316,8 @@ export function joinRoom(id: string) {
     void flush()
   }
 
-  addEventListener('pagehide', onHide)
-  document.addEventListener('visibilitychange', onHide)
+  addEventListener('pagehide', onHide, { signal: stop.signal })
+  document.addEventListener('visibilitychange', onHide, { signal: stop.signal })
 
   return {
     shared,
@@ -344,8 +340,6 @@ export function joinRoom(id: string) {
       clearInterval(heartbeat)
       socket?.close()
       subscription.unsubscribe()
-      removeEventListener('pagehide', onHide)
-      document.removeEventListener('visibilitychange', onHide)
       clearTimeout(saveTimer)
       shared.doc.destroy()
       db?.close()

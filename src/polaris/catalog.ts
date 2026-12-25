@@ -4,6 +4,8 @@ import type { Version } from '../editor/model.ts'
 export const POLARIS_SCRIPT: Record<Version, string> = {
   v1: 'https://cdn.shopify.com/shopifycloud/polaris-1.js',
   v2: 'https://cdn.shopify.com/shopifycloud/polaris-2.js',
+  // Updates in place until 2.1 is stable; polaris-2.js serves 2.1 from then on.
+  'v2.1-rc': 'https://cdn.shopify.com/shopifycloud/polaris-2.1-rc.js',
   checkout: '',
   'customer-account': '',
 }
@@ -11,13 +13,15 @@ export const POLARIS_SCRIPT: Record<Version, string> = {
 export const TYPES_PACKAGE: Record<Version, string> = {
   v1: '@shopify/polaris-types@1.1.0',
   v2: '@shopify/polaris-types@2.0.0',
-  checkout: '@shopify/ui-extensions@2026.10.2',
-  'customer-account': '@shopify/ui-extensions@2026.10.2',
+  'v2.1-rc': '@shopify/polaris-types@2.1.0-rc.1',
+  checkout: '@shopify/ui-extensions@2026.10.3',
+  'customer-account': '@shopify/ui-extensions@2026.10.3',
 }
 
 export const VERSION_LABEL: Record<Version, string> = {
   v1: 'v1',
   v2: 'v2',
+  'v2.1-rc': 'v2.1 RC',
   checkout: 'Checkout',
   'customer-account': 'Customer accounts',
 }
@@ -32,7 +36,6 @@ export type PropSpec = {
   optionDocs: Record<string, string>
   default?: string
   description: string
-  type: string
 }
 
 export type SlotSpec = { name: string; description: string }
@@ -41,7 +44,6 @@ export type EventSpec = { name: string; description: string }
 
 export type ComponentSpec = {
   tag: string
-  className: string
   props: Array<PropSpec>
   slots: Array<SlotSpec>
   events: Array<EventSpec>
@@ -185,6 +187,23 @@ const cleanDefault = (d?: string) => {
   return /^'([^']*)'/.exec(s)?.[1] ?? s
 }
 
+/**
+ * 2.1 lists an attribute such as `value` only under the property it sets,
+ * `defaultValue`. 2.0 lists both, and markup uses the attribute's own name.
+ */
+function attributeNames(a: ManifestAttr, all: Array<ManifestAttr>) {
+  const field = a.fieldName ?? a.name
+  const own = field.replace(/^default([A-Z])/, (_, c: string) =>
+    c.toLowerCase()
+  )
+
+  return own !== field &&
+    own.toLowerCase() === a.name &&
+    !all.some(o => (o.fieldName ?? o.name) === own)
+    ? [own, field]
+    : [field]
+}
+
 const ID_PROP: PropSpec = {
   name: 'id',
   kind: 'string',
@@ -192,7 +211,6 @@ const ID_PROP: PropSpec = {
   optionDocs: {},
   description:
     'A unique identifier. Other components point at it through `commandFor` and `interestFor`.',
-  type: 'string',
 }
 
 export function buildCatalog(version: Version, manifest: Manifest): Catalog {
@@ -216,14 +234,15 @@ export function buildCatalog(version: Version, manifest: Manifest): Catalog {
 
         const { summary, optionDocs } = splitDocs(a.description)
 
-        props.push({
-          name: a.fieldName ?? a.name,
-          ...parsed,
-          optionDocs,
-          default: cleanDefault(a.default),
-          description: summary,
-          type: a.type?.text ?? 'string',
-        })
+        for (const name of attributeNames(a, d.attributes ?? [])) {
+          props.push({
+            name,
+            ...parsed,
+            optionDocs,
+            default: cleanDefault(a.default),
+            description: summary,
+          })
+        }
       }
 
       if (!props.some(p => p.name === 'id')) {
@@ -232,7 +251,6 @@ export function buildCatalog(version: Version, manifest: Manifest): Catalog {
 
       components[d.tagName] = {
         tag: d.tagName,
-        className: d.name,
         props,
         // Fields list `error`/`details` as undocumented slots; they're props.
         slots: (d.slots ?? [])

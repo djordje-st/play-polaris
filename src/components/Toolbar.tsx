@@ -32,6 +32,12 @@ const SURFACES: Array<{ value: Version; label: string; title: string }> = [
       'App Home with Polaris web components 2.x (polaris-2.js), the new admin design',
   },
   {
+    value: 'v2.1-rc',
+    label: 'v2.1 RC',
+    title:
+      'App Home with the Polaris 2.1 release candidate (polaris-2.1-rc.js), which can still change',
+  },
+  {
     value: 'v1',
     label: 'v1',
     title:
@@ -247,15 +253,12 @@ export function Toolbar(props: {
           label="Help"
           class="w-72 p-3"
           trigger={attrs => (
-            <button
+            <IconButton
               {...attrs}
-              type="button"
-              aria-label="Help"
+              icon="help"
+              label="Help"
               title="Help and keyboard shortcuts"
-              class="grid size-8 place-items-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"
-            >
-              <Icon name="help" />
-            </button>
+            />
           )}
         >
           {close => (
@@ -356,7 +359,8 @@ function SaveStatus() {
       }
     >
       <span
-        class={`flex w-28 shrink-0 items-center gap-1 px-1.5 text-sm whitespace-nowrap ${state() === 'error' ? 'text-danger' : 'text-ink-3'}`}
+        // Narrow toolbars keep only the icon unless saving failed.
+        class={`flex w-28 shrink-0 items-center gap-1 px-1.5 text-sm whitespace-nowrap ${state() === 'error' ? 'text-danger' : 'text-ink-3 max-[1400px]:w-7'}`}
         title={
           state() === 'error'
             ? 'This browser blocked local storage, so changes will be lost when you close the tab. Export your pages to keep them.'
@@ -368,14 +372,16 @@ function SaveStatus() {
       >
         <Show
           when={state() !== 'saving'}
-          fallback="Saving…"
+          fallback={<span class="max-[1400px]:sr-only">Saving…</span>}
         >
           <Icon
             name={state() === 'error' ? 'warning' : 'check'}
             size={14}
           />
 
-          {state() === 'error' ? 'Not saved' : 'Saved locally'}
+          <span class={state() === 'error' ? '' : 'max-[1400px]:sr-only'}>
+            {state() === 'error' ? 'Not saved' : 'Saved locally'}
+          </span>
         </Show>
       </span>
     </Show>
@@ -511,12 +517,7 @@ function AgentPanel(props: { ready: boolean }) {
 
   createEffect(() => props.ready && loadTools())
 
-  const time = (at: number) =>
-    new Date(at).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-      second: '2-digit',
-    })
+  const time = (at: number) => new Date(at).toLocaleTimeString()
 
   return (
     <Popover

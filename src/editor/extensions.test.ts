@@ -214,3 +214,28 @@ test('shared rooms sync the surface, targets and branding', () => {
   shared.settings.set('version', 'pos')
   expect(shared.read()).toBeNull()
 })
+
+test('undo in a shared room covers branding, but not the version', () => {
+  const shared = new SharedDocument()
+
+  shared.write({ version: 'checkout', pages: [] }, store.editor.state.doc)
+  shared.history.clear()
+  store.refreshShared(shared)
+
+  const page = store.currentPage()
+
+  store.renamePage(page.id, 'Renamed')
+  store.setBranding('accent', '#ff0000')
+  store.setBranding('radiusBase', '0')
+  store.undo()
+  expect(store.currentPage().name).toBe('Renamed')
+  expect(store.editor.state.doc.branding).toEqual({ accent: '#ff0000' })
+  store.setVersion('customer-account')
+  store.undo()
+  expect(store.currentPage().name).toBe('Renamed')
+  expect(store.editor.state.doc.branding).toBeUndefined()
+  expect(store.editor.state.doc.version).toBe('customer-account')
+  store.redo()
+  expect(store.editor.state.doc.branding).toEqual({ accent: '#ff0000' })
+  shared.doc.destroy()
+})

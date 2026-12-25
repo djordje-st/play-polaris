@@ -123,6 +123,30 @@ test('copies and moves pages into another project', () => {
   expect(store.currentPage().name).toBe('Second')
 })
 
+test('undo and redo in a project keep the pages it received meanwhile', () => {
+  const first = project()
+  const moving = store.addPage('Moving', [])
+  const other = store.createProject({
+    name: 'Other',
+    version: 'v1',
+    template: 'blank',
+  })!
+  const names = () => store.editor.state.doc.pages.map(p => p.name)
+
+  store.renamePage(store.currentPage().id, 'Step 1')
+  store.addPage('Step 2', [])
+  store.undo()
+  store.openProject(first.id)
+  store.sendPage(moving.id, other.id, true)
+  store.openProject(other.id)
+  expect(names()).toEqual(['Step 1', 'Moving'])
+  store.undo()
+  expect(names()).toEqual(['Home', 'Moving'])
+  store.redo()
+  store.redo()
+  expect(names()).toEqual(['Step 1', 'Step 2', 'Moving'])
+})
+
 test('a view-only tab cannot change projects', () => {
   const first = project()
 

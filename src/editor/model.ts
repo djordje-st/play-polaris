@@ -1,14 +1,25 @@
 import type { Branding } from '../polaris/branding.ts'
 import type { Catalog } from '../polaris/catalog.ts'
 
-// App Home has two Polaris versions. The extension surfaces sit beside them:
+// App Home has several Polaris versions. The extension surfaces sit beside them:
 // each one picks its own component catalog and preview.
-export const VERSIONS = ['v1', 'v2', 'checkout', 'customer-account'] as const
+export const APP_HOME_VERSIONS = ['v1', 'v2', 'v2.1-rc'] as const
+
+export const VERSIONS = [
+  ...APP_HOME_VERSIONS,
+  'checkout',
+  'customer-account',
+] as const
 
 export type Version = (typeof VERSIONS)[number]
 
 export const isVersion = (v: unknown): v is Version =>
   VERSIONS.includes(v as Version)
+
+export type AppHomeVersion = (typeof APP_HOME_VERSIONS)[number]
+
+export const isAppHomeVersion = (v: unknown): v is AppHomeVersion =>
+  APP_HOME_VERSIONS.includes(v as AppHomeVersion)
 
 export const isExtension = (v: Version) =>
   v === 'checkout' || v === 'customer-account'
@@ -368,21 +379,36 @@ const BLOCKED = new Set([
 ])
 
 export function isSafeAttr(name: string, value: string | true) {
-  if (/^on/i.test(name)) {
+  if (/^on/i.test(name) || !/^[\w-]+$/.test(name)) {
     return false
   }
 
+  // Browsers ignore line breaks and tabs in URLs, and leading control characters.
   return !(
-    typeof value === 'string' && /^\s*(javascript|vbscript):/i.test(value)
+    typeof value === 'string' &&
+    // eslint-disable-next-line no-control-regex
+    /^[\u0000-\u0020]*(javascript|vbscript):/i.test(
+      value.replace(/[\t\n\r]/g, '')
+    )
   )
 }
+
+const attrValue = (value: string) => `="${value.replace(/"/g, '&quot;')}"`
+
+const JS_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t' }
+
+const unescapeJs = (value: string) =>
+  value.replace(/\\([nrt"'`\\])/g, (_, c: string) => JS_ESCAPES[c] ?? c)
 
 // ponytail: regex JSX→HTML shim covers literal props; real expressions need a JSX parser
 export const jsxToHtml = (src: string) =>
   src
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-    .replace(/=\{\s*(["'`])([\s\S]*?)\1\s*\}/g, '="$2"')
-    .replace(/=\{([^{}]*)\}/g, '="$1"')
+    .replace(
+      /=\{\s*(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1\s*\}/g,
+      (_, _quote, value: string) => attrValue(unescapeJs(value))
+    )
+    .replace(/=\{([^{}]*)\}/g, (_, value: string) => attrValue(value))
     .replace(/<(s-[\w-]+)((?:[^>"']|"[^"]*"|'[^']*')*?)\s*\/>/g, '<$1$2></$1>')
 
 export function parseHTML(html: string, catalog: Catalog) {
@@ -394,12 +420,23 @@ export function parseHTML(html: string, catalog: Catalog) {
 
   const convert = (list: NodeListOf<ChildNode>): Array<TreeNode> => {
     const out: Array<TreeNode> = []
+    const isElement = (n: ChildNode | null) => n?.nodeType === Node.ELEMENT_NODE
+    const hasText = [...list].some(
+      n => n.nodeType === Node.TEXT_NODE && (n as Text).data.trim()
+    )
 
     for (const c of list) {
       if (c.nodeType === Node.TEXT_NODE) {
-        const text = (c as Text).data.replace(/\s+/g, ' ')
+        const { data } = c as Text
+        const text = data.replace(/\s+/g, ' ')
+        // The space in "By <a> <b>" counts; indentation doesn't.
+        const isGap =
+          hasText &&
+          !/[\r\n]/.test(data) &&
+          isElement(c.previousSibling) &&
+          isElement(c.nextSibling)
 
-        if (text.trim()) {
+        if (text.trim() || isGap) {
           out.push({ id: uid(), tag: '#text', text })
         }
 
@@ -463,7 +500,7 @@ export function parseHTML(html: string, catalog: Catalog) {
     trim(0, s => s.trimStart())
     trim(out.length - 1, s => s.trimEnd())
 
-    return out
+    return out.filter(n => !isText(n) || n.text)
   }
 
   return { nodes: convert(tpl.content.childNodes), skipped: [...skipped] }

@@ -212,7 +212,7 @@ test('blocked storage starts a fresh editor while exposing unsaved state', async
 
   expect(store.currentPage().name).toBe('Home')
   expect(root.textContent).toContain('Not saved')
-  expect(persistence.startSession).toHaveBeenCalledOnce()
+  expect(persistence.startSession).not.toHaveBeenCalled()
 })
 
 test('clearing local data requires confirmation and reports success or failure', async () => {

@@ -4,6 +4,7 @@ import {
   canEdit,
   editor,
   newProject,
+  notify,
   setAccess,
   setSaveState,
   snapshotOf,
@@ -438,6 +439,7 @@ const post = (message: Message) => channel?.postMessage(message)
 
 let waiting: AbortController | null = null
 let watching = false
+let releaseLock: (() => void) | undefined
 
 const mirror = () =>
   read().then(
@@ -458,7 +460,9 @@ function acquire(options: LockOptions) {
         held = true
         resolve(true)
 
-        return new Promise<void>(() => {})
+        return new Promise<void>(done => {
+          releaseLock = done
+        })
       })
       .catch(() => {
         // Before the grant: our wait was aborted. After: another tab took over.
@@ -480,6 +484,28 @@ function becomeEditor() {
   startSaving()
 }
 
+/** Call with the lock held. A failed read gives it up, so no tab is stuck. */
+async function editLatest() {
+  try {
+    const snap = await read()
+
+    if (snap) {
+      applySnapshot(snap)
+    }
+  } catch (e) {
+    console.error('Loading the workspace failed', e)
+    releaseLock?.()
+    notify(
+      'Could not load the saved workspace. Try again, or reload this tab.',
+      'critical'
+    )
+
+    return
+  }
+
+  becomeEditor()
+}
+
 function becomeViewer() {
   stopSaving()
   setAccess('viewing')
@@ -488,19 +514,9 @@ function becomeViewer() {
 
   waiting = new AbortController()
 
-  void acquire({ signal: waiting.signal }).then(async ok => {
-    if (!ok) {
-      return
-    }
-
-    const snap = await read()
-
-    if (snap) {
-      applySnapshot(snap)
-    }
-
-    becomeEditor()
-  })
+  void acquire({ signal: waiting.signal }).then(ok =>
+    ok ? editLatest() : undefined
+  )
 }
 
 export async function startSession() {
@@ -555,15 +571,7 @@ export async function takeOver() {
   waiting?.abort()
   waiting = null
 
-  if (!(await acquire({ steal: true }))) {
-    return
+  if (await acquire({ steal: true })) {
+    await editLatest()
   }
-
-  const snap = await read()
-
-  if (snap) {
-    applySnapshot(snap)
-  }
-
-  becomeEditor()
 }

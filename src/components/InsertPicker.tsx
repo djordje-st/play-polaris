@@ -18,7 +18,6 @@ import type { IconName } from './ui'
 import type { DropTarget, Inserting } from '../editor/store'
 
 type Choice = {
-  key: string
   label: string
   icon: IconName
   group: string
@@ -93,7 +92,6 @@ function Picker(props: { at: Inserting }) {
       }
 
       offer(`${p.name} ${p.description} saved`, () => ({
-        key: `preset:${p.id}`,
         label: p.name,
         icon: 'component',
         group: 'Saved',
@@ -111,7 +109,6 @@ function Picker(props: { at: Inserting }) {
         offer(
           `${item.tag} ${displayName(item.tag)} ${item.blurb} ${c.name}`,
           () => ({
-            key: item.tag,
             label: displayName(item.tag),
             icon: iconFor(item.tag),
             group: c.name,
@@ -144,9 +141,7 @@ function Picker(props: { at: Inserting }) {
     }
 
     setActive(a => (a + by + n) % n)
-    list
-      .querySelector(`[data-index="${active()}"]`)
-      ?.scrollIntoView({ block: 'nearest' })
+    list.children[active()]?.scrollIntoView({ block: 'nearest' })
   }
 
   onMount(() => {
@@ -217,7 +212,6 @@ function Picker(props: { at: Inserting }) {
           {(item, i) => (
             <li
               id={`insert-option-${i()}`}
-              data-index={i()}
               role="option"
               aria-selected={i() === active()}
               class={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 ${

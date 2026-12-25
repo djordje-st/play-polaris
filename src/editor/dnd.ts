@@ -58,6 +58,7 @@ export function isHorizontal(parent: ElementNode | null) {
 
   return (
     parent.tag === 's-button-group' ||
+    parent.tag === 's-segmented-control' ||
     parent.tag === 's-table-row' ||
     parent.tag === 's-table-header-row' ||
     (parent.tag === 's-stack' && parent.attrs.direction === 'inline') ||

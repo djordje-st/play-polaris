@@ -7,11 +7,22 @@ export default defineConfig({
   test: {
     environment: 'node',
     environmentOptions: {
-      happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: true } },
+      happyDOM: {
+        settings: {
+          // The canvas tests need its srcdoc iframe to load.
+          enableIframePageLoading: true,
+          handleDisabledFileLoadingAsSuccess: true,
+        },
+      },
     },
     include: ['src/**/*.test.{ts,tsx}'],
     server: {
-      deps: { inline: ['@tanstack/solid-router', '@tanstack/solid-start'] },
+      deps: {
+        inline: ['@tanstack/solid-router', '@tanstack/solid-start'],
+        // vite-plugin-solid would inline it, and then vi.resetModules() gives
+        // the app a second Solid runtime that the test renderer doesn't share.
+        external: [/solid-js/],
+      },
     },
     coverage: {
       provider: 'v8',

@@ -116,7 +116,7 @@ export function Home() {
             <span>
               Polaris web components
               <br />
-              <small>v2 + v1</small>
+              <small>v2, v2.1 RC + v1</small>
             </span>
           </div>
           <div>

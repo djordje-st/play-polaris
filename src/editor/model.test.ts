@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { catalogs } from '../test/editor'
 import {
+  APP_HOME_VERSIONS,
   attrIds,
   boundaryOptions,
   cloneFresh,
@@ -22,7 +23,7 @@ import {
   walk,
   withSlot,
 } from './model'
-import { toHTML } from './codegen'
+import { exportPage, toHTML } from './codegen'
 
 const parse = (html: string) => parseHTML(html, catalogs.v1).nodes
 
@@ -153,7 +154,7 @@ test('collapsed layers and insertion gaps preserve tree depth', () => {
   expect(boundaryOptions([], [], -1)).toEqual([])
 })
 
-describe.each(['v1', 'v2'] as const)('import safety %s', version => {
+describe.each(APP_HOME_VERSIONS)('import safety %s', version => {
   test.each([
     'script',
     'style',
@@ -189,12 +190,66 @@ describe.each(['v1', 'v2'] as const)('import safety %s', version => {
   })
 })
 
+test('JSX props keep the quotes, backslashes and line breaks inside them', () => {
+  const heading = 'Say "hi" to C:\\new\nfriends'
+  const nodes = [
+    { id: 'a', tag: 's-section', attrs: { heading }, children: [] },
+  ]
+  const code = exportPage(
+    { id: 'page', name: 'Home', nodes },
+    'v1',
+    catalogs.v1,
+    { format: 'jsx', document: false, appBridge: false, typescript: true }
+  )
+  const section = code.slice(
+    code.indexOf('<s-'),
+    code.lastIndexOf('s-section>')
+  )
+
+  expect(parse(`${section}s-section>`)).toMatchObject([{ attrs: { heading } }])
+  expect(
+    parse(`<s-button onClick={() => go("x")} variant='primary'>Go</s-button>`)
+  ).toMatchObject([{ attrs: { variant: 'primary' } }])
+  expect(
+    parse(`<s-button onClick={() => go("x")}>Go</s-button>`)[0]
+  ).toHaveProperty('attrs', {})
+})
+
+test('keeps the space between inline components in a sentence', () => {
+  const html =
+    '<s-paragraph>By <s-text>Ann</s-text> <s-link>Edit</s-link></s-paragraph>'
+
+  expect(textOf(parse(html)[0]!)).toBe('By Ann Edit')
+  expect(toHTML(parse(html), catalogs.v1)).toBe(html)
+
+  // Indentation, and gaps next to dropped elements, add no text.
+  expect(
+    parse('<s-stack><s-button>A</s-button> <s-button>B</s-button></s-stack>')[0]
+  ).toMatchObject({ children: [{ tag: 's-button' }, { tag: 's-button' }] })
+  expect(
+    parse(
+      '<s-paragraph>Hi <s-text>x</s-text> <script></script></s-paragraph>'
+    )[0]
+  ).toMatchObject({ children: [{ text: 'Hi ' }, { tag: 's-text' }] })
+  expect(
+    parse(
+      '<s-paragraph>Hi <s-text>x</s-text>\n  <s-text>y</s-text></s-paragraph>'
+    )[0]
+  ).toMatchObject({
+    children: [{ text: 'Hi ' }, { tag: 's-text' }, { tag: 's-text' }],
+  })
+})
+
 test.each([
   ['onclick', 'safe', false],
   ['ONLOAD', true, false],
   ['href', ' javascript:alert(1)', false],
   ['src', '\nVBSCRIPT:bad', false],
+  ['href', 'java\nscript:alert(1)', false],
+  ['href', '\u0001 javascript:alert(1)', false],
+  ['href', 'vbscript\t:bad', false],
   ['href', 'https://example.com', true],
+  ['heading', 'Java Script: an introduction', true],
   ['disabled', true, true],
 ] as const)('attribute safety: %s %s', (name, value, safe) => {
   expect(isSafeAttr(name, value)).toBe(safe)

@@ -120,17 +120,17 @@ function ExportForm(props: {
       options.scope === 'all'
         ? doc().pages
         : doc().pages.filter(p => p.id === pageId)
-    const used = new Map<string, number>()
+    const used = new Set<string>()
 
     const code = pages.map(p => {
-      let name = fileName(p.name, { ...options, format })
-      const n = used.get(name) ?? 0
+      const base = fileName(p.name, { ...options, format })
+      let name = base
 
-      used.set(name, n + 1)
-
-      if (n) {
-        name = name.replace(/(\.\w+)$/, `-${n + 1}$1`)
+      for (let n = 2; used.has(name); n++) {
+        name = base.replace(/(\.\w+)$/, `-${n}$1`)
       }
+
+      used.add(name)
 
       const tokens = generate(p, doc().version, c, { ...options, format })
 

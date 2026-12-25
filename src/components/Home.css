@@ -85,7 +85,6 @@ html.dark .home {
 .home-nav {
   display: flex;
   align-items: center;
-  gap: 28px;
   margin-inline: auto;
   font-size: 13px;
   color: var(--color-ink-2);
@@ -181,7 +180,6 @@ html.dark .home {
   background-size: 24px 24px;
 }
 .home-hero-copy {
-  position: relative;
   max-width: 800px;
   margin-inline: auto;
   padding-bottom: 50px;
@@ -217,9 +215,6 @@ html.dark .home {
   margin-top: 16px;
   color: var(--color-ink-2);
   font-size: 11px;
-}
-.home-showcase {
-  position: relative;
 }
 .home-tour-controls {
   display: flex;
@@ -933,9 +928,6 @@ html.dark .home {
   .home-header-inner {
     gap: 24px;
   }
-  .home-nav {
-    gap: 20px;
-  }
   .home-github {
     display: none;
   }
@@ -1035,7 +1027,6 @@ html.dark .home {
     justify-content: center;
     gap: 5px;
     padding: 7px;
-    min-height: 42px;
     font-size: 10px;
   }
   .home-tour-controls svg,
@@ -1066,7 +1057,6 @@ html.dark .home {
   .home-platform-strip > p {
     grid-column: 1 / -1;
     text-align: center;
-    font-size: 11px;
   }
   .home-platform-strip > p br {
     display: none;
@@ -1099,9 +1089,6 @@ html.dark .home {
   .home-feature {
     padding: 22px;
   }
-  .home-feature h3 {
-    font-size: 17px;
-  }
   .home-feature p {
     font-size: 12px;
   }
@@ -1123,7 +1110,6 @@ html.dark .home {
   .home-export,
   .home-faq {
     grid-template-columns: 1fr;
-    gap: 36px;
   }
   .home-export-copy > p:not(.home-eyebrow) {
     max-width: 540px;
@@ -1212,13 +1198,5 @@ html.dark .home {
   .home-code-window pre {
     padding-inline: 16px;
     font-size: 10px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home *,
-  .home *::before,
-  .home *::after {
-    animation: none !important;
-    transition: none !important;
   }
 }

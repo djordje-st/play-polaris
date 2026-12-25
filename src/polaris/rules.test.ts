@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import manifestV2 from 'polaris-types-v2/custom-elements?raw'
 import { catalogs } from '../test/editor'
-import { parseHTML } from '../editor/model'
+import { APP_HOME_VERSIONS, parseHTML } from '../editor/model'
 import {
   buildCatalog,
   displayName,
@@ -50,6 +50,69 @@ test('the manifest the build ships yields the same catalog at under half the siz
 
   expect(slim.length).toBeLessThan(manifestV2.length / 2)
   expect(buildCatalog('v2', JSON.parse(slim))).toEqual(catalogs.v2)
+})
+
+test('2.1 attributes keep the names that markup uses', () => {
+  const names = (tag: string) =>
+    catalogs['v2.1-rc'].components[tag]!.props.map(p => p.name)
+
+  expect(names('s-text-field')).toEqual(
+    expect.arrayContaining(['value', 'defaultValue'])
+  )
+  expect(names('s-checkbox')).toEqual(
+    expect.arrayContaining(['checked', 'defaultChecked'])
+  )
+
+  for (const catalog of Object.values(catalogs)) {
+    for (const { tag, props } of Object.values(catalog.components)) {
+      expect(new Set(props.map(p => p.name)).size, tag).toBe(props.length)
+    }
+  }
+})
+
+test('2.1 presets are valid and every component is in the palette', () => {
+  const catalog = catalogs['v2.1-rc']
+
+  for (const tag of Object.keys(catalog.components)) {
+    expect(entryFor(tag), tag).toBeDefined()
+    expect(docsUrl(tag, 'v2.1-rc'), tag).toContain('/app-home/v2.1-rc/')
+
+    const { nodes, skipped } = parseHTML(presetFor(tag, 'v2.1-rc'), catalog)
+    const problems = validate(catalog, nodes)
+      .map(i => i.message)
+      // Parts such as options are only valid inside their parent.
+      .filter(m => !m.includes('must be placed directly inside'))
+
+    expect([...skipped, ...problems], tag).toEqual([])
+  }
+})
+
+test('2.1 rules cover its new parts and behavior changes', () => {
+  const rc = catalogs['v2.1-rc']
+  const messages = (html: string, catalog = rc) =>
+    validate(catalog, parseHTML(html, catalog).nodes).map(i => i.message)
+  const popover =
+    '<s-button interestFor="p">A</s-button><s-popover id="p"></s-popover>'
+  const headless = '<s-table><s-table-body></s-table-body></s-table>'
+
+  expect(placementError(rc, null, '', 's-picker-option')).toContain(
+    '<s-single-picker>'
+  )
+  expect(placementError(rc, 's-table-row-group', '', 's-table-row')).toBeNull()
+  expect(
+    placementError(rc, 's-section', 'accessory', 's-segmented-control')
+  ).toBeNull()
+  // Errors only name components the version has.
+  expect(placementError(catalogs.v2, null, '', 's-table-row')).toBe(
+    'Table row must be placed directly inside <s-table-body>'
+  )
+  expect(messages(popover).join()).toContain('only opens tooltips')
+  expect(messages(popover, catalogs.v2)).toEqual([])
+  expect(messages(headless).join()).toContain('Add a table header row')
+  expect(messages(headless, catalogs.v2)).toEqual([])
+  expect(messages('<s-segmented-control></s-segmented-control>')).toEqual([
+    'Segmented controls need an accessibilityLabel',
+  ])
 })
 
 test('builds references while filtering methods and undocumented slots', () => {
@@ -99,7 +162,7 @@ test('builds references while filtering methods and undocumented slots', () => {
   expect(displayName('s-text-field')).toBe('Text field')
 })
 
-describe.each(['v1', 'v2'] as const)('Polaris rules %s', version => {
+describe.each(APP_HOME_VERSIONS)('Polaris rules %s', version => {
   const catalog = catalogs[version]
 
   test.each([

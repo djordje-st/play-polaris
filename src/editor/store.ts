@@ -2,14 +2,16 @@ import { batch } from 'solid-js'
 import { createStore } from '@tanstack/solid-store'
 import manifestV1Url from 'polaris-types-v1/custom-elements?url'
 import manifestV2Url from 'polaris-types-v2/custom-elements?url'
+import manifestV21RcUrl from 'polaris-types-v2.1-rc/custom-elements?url'
 import manifestCheckoutUrl from '../polaris/manifests/checkout.json?url'
 import manifestAccountUrl from '../polaris/manifests/customer-account.json?url'
-import { buildCatalog } from '../polaris/catalog'
+import { VERSION_LABEL, buildCatalog } from '../polaris/catalog'
 import { presetFor, templatesFor } from '../polaris/library'
 import { placementError } from '../polaris/rules'
 import {
   attrIds,
   cloneFresh,
+  cloneNode,
   insertNodes,
   isExtension,
   isText,
@@ -58,7 +60,6 @@ export type DragState = {
 }
 
 export type AgentEvent = {
-  id: number
   tool: string
   detail: string
   ok: boolean
@@ -66,7 +67,6 @@ export type AgentEvent = {
 }
 
 export type Toast = {
-  id: number
   message: string
   tone: 'neutral' | 'critical'
   action?: { label: string; run: () => void }
@@ -209,6 +209,7 @@ export const catalog = () => {
 const MANIFEST_URL: Record<Version, string> = {
   v1: manifestV1Url,
   v2: manifestV2Url,
+  'v2.1-rc': manifestV21RcUrl,
   checkout: manifestCheckoutUrl,
   'customer-account': manifestAccountUrl,
 }
@@ -328,10 +329,6 @@ export function initWorkspace(saved: Snapshot | null, c: Catalog) {
 
 // Discard undo history because it belongs to the snapshot being replaced.
 export function applySnapshot(snap: Snapshot) {
-  if (!snap.pages.length) {
-    return
-  }
-
   const sameProject = !snap.projectId || snap.projectId === S().projectId
 
   histories.clear()
@@ -458,13 +455,15 @@ export function undo() {
     return
   }
 
-  if (S().shared) {
-    if (!S().shared!.history.canUndo()) {
+  const { shared } = S()
+
+  if (shared) {
+    if (!shared.history.canUndo()) {
       return
     }
 
-    S().shared!.history.undo()
-    refreshShared(S().shared!)
+    shared.history.undo()
+    refreshShared(shared)
 
     return
   }
@@ -491,13 +490,15 @@ export function redo() {
     return
   }
 
-  if (S().shared) {
-    if (!S().shared!.history.canRedo()) {
+  const { shared } = S()
+
+  if (shared) {
+    if (!shared.history.canRedo()) {
       return
     }
 
-    S().shared!.history.redo()
-    refreshShared(S().shared!)
+    shared.history.redo()
+    refreshShared(shared)
 
     return
   }
@@ -534,9 +535,11 @@ export const setVersion = (version: Version) => {
     return
   }
 
-  if (S().shared) {
-    S().shared!.settings.set('version', version)
-    refreshShared(S().shared!)
+  const { shared } = S()
+
+  if (shared) {
+    shared.settings.set('version', version)
+    refreshShared(shared)
   } else {
     update(s => ({ ...s, doc: { ...s.doc, version } }))
   }
@@ -587,7 +590,6 @@ export function toggleCollapsed(id: string, force?: boolean) {
   })
 }
 
-let toastSeq = 0
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
 export function notify(
@@ -596,7 +598,7 @@ export function notify(
   action?: Toast['action']
 ) {
   clearTimeout(toastTimer)
-  patch({ toast: { id: ++toastSeq, message, tone, action } })
+  patch({ toast: { message, tone, action } })
   // Give people time to reach an action button.
   toastTimer = setTimeout(() => patch({ toast: null }), action ? 6000 : 2800)
 }
@@ -606,15 +608,13 @@ export const dismissToast = () => {
   patch({ toast: null })
 }
 
-let agentSeq = 0
-
 export function logAgent(tool: string, detail: string, ok: boolean) {
   update(s => ({
     ...s,
-    agentLog: [
-      { id: ++agentSeq, tool, detail, ok, at: Date.now() },
-      ...s.agentLog,
-    ].slice(0, 30),
+    agentLog: [{ tool, detail, ok, at: Date.now() }, ...s.agentLog].slice(
+      0,
+      30
+    ),
   }))
 }
 
@@ -879,6 +879,13 @@ export function renamePage(pageId: string, name: string) {
   )
 }
 
+const copyPage = (page: Page, name = page.name): Page => ({
+  ...page,
+  id: uid(),
+  name,
+  nodes: page.nodes.map(cloneNode),
+})
+
 export function duplicatePage(pageId: string) {
   const src = S().doc.pages.find(p => p.id === pageId)
 
@@ -886,12 +893,7 @@ export function duplicatePage(pageId: string) {
     return
   }
 
-  const page: Page = {
-    ...src,
-    id: uid(),
-    name: uniquePageName(`${src.name} copy`),
-    nodes: cloneFresh(src.nodes, new Set()),
-  }
+  const page = copyPage(src, uniquePageName(`${src.name} copy`))
 
   commit(doc => {
     const pages = [...doc.pages]
@@ -929,7 +931,7 @@ export const uniquePresetName = (base: string) => uniqueName(base, S().presets)
 
 /** Placement is decided where the copy lands, so a root's slot isn't kept. */
 const snapshot = (nodes: Array<TreeNode>) =>
-  cloneFresh(nodes, new Set()).map(n => withSlot(n, ''))
+  nodes.map(n => withSlot(cloneNode(n), ''))
 
 export function savePreset(input: {
   name: string
@@ -1052,10 +1054,7 @@ export function openProject(id: string) {
   }))
 }
 
-/**
- * App Home templates use components from both versions, so any catalog parses
- * them. Extension surfaces need their own: pass `c` from `loadCatalog`.
- */
+/** `c` must fit `input.version`; get it from `starterCatalog`. */
 export function createProject(
   input: { name: string; version: Version; template: string },
   c: Catalog = catalog()
@@ -1083,7 +1082,7 @@ export function createProject(
 
 /**
  * The catalog that parses `version`'s starters: the loaded one when it fits
- * (App Home starters work with either version), else one that has to load.
+ * (App Home starters work with every version), else one that has to load.
  */
 export function starterCatalog(version: Version) {
   const c = S().catalog
@@ -1092,13 +1091,6 @@ export function starterCatalog(version: Version) {
     (c && !isExtension(c.version) && !isExtension(version))
 
   return fits ? c : loadCatalog(version)
-}
-
-const SURFACE_PROJECT: Record<Version, string> = {
-  v1: 'App Home',
-  v2: 'App Home',
-  checkout: 'Checkout',
-  'customer-account': 'Customer accounts',
 }
 
 /**
@@ -1136,7 +1128,9 @@ export async function openSurface(version: Version) {
 
   createProject(
     {
-      name: uniqueProjectName(SURFACE_PROJECT[version]),
+      name: uniqueProjectName(
+        isExtension(version) ? VERSION_LABEL[version] : 'App Home'
+      ),
       version,
       template: isExtension(version) ? 'notice' : 'home',
     },
@@ -1163,11 +1157,7 @@ export function duplicateProject(id: string) {
     return null
   }
 
-  const pages = src.pages.map(p => ({
-    ...p,
-    id: uid(),
-    nodes: cloneFresh(p.nodes, new Set()),
-  }))
+  const pages = src.pages.map(p => copyPage(p))
   const open = pages[src.pages.findIndex(p => p.id === src.pageId)]
   const copy = {
     ...newProject(uniqueProjectName(`${src.name} copy`), src.version, pages),
@@ -1216,11 +1206,17 @@ export function sendPage(pageId: string, projectId: string, moving = false) {
     return notify('A project needs at least one page', 'critical')
   }
 
-  const copy: Page = {
-    ...page,
-    id: uid(),
-    name: uniquePageName(page.name, target.pages),
-    nodes: cloneFresh(page.nodes, new Set()),
+  const copy = copyPage(page, uniquePageName(page.name, target.pages))
+  const history = histories.get(projectId)
+
+  // Undo restores whole documents, so the page has to be in each of them.
+  if (history) {
+    const add = (d: Doc): Doc => ({ ...d, pages: [...d.pages, copy] })
+
+    histories.set(projectId, {
+      past: history.past.map(add),
+      future: history.future.map(add),
+    })
   }
 
   patch({
