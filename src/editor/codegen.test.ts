@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
+import ts from 'typescript'
 import { exportPage, generate, toHTML, tokensToString } from './codegen.ts'
 import type { Catalog } from '../polaris/catalog.ts'
 import type { Page, TextNode } from './model.ts'
@@ -87,3 +88,40 @@ for (const format of ['html', 'jsx'] as const) {
     }
   })
 }
+
+test('jsx: text that looks like an entity renders as typed', () => {
+  const title = 'Use &lt; here'
+  const body = 'Type &nbsp; or &#169;'
+  const code = exportPage(
+    {
+      id: 'page',
+      name: 'Home',
+      nodes: [
+        {
+          id: 'button',
+          tag: 's-button',
+          attrs: { title, label: 'A & B' },
+          children: [text(body)],
+        },
+        {
+          id: 'plain',
+          tag: 's-button',
+          attrs: {},
+          children: [text('Save & close')],
+        },
+      ],
+    },
+    'v1',
+    catalog,
+    { format: 'jsx', document: false, appBridge: false, typescript: true }
+  )
+  // What the compiled component passes on, after JSX decodes its entities.
+  const compiled = ts.transpileModule(code, {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ESNext },
+  }).outputText
+
+  assert.ok(compiled.includes(JSON.stringify(title)), compiled)
+  assert.ok(compiled.includes(JSON.stringify(body)), compiled)
+  assert.ok(code.includes('label="A & B"'))
+  assert.ok(code.includes('>Save & close<'))
+})
