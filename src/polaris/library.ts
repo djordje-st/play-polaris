@@ -1363,7 +1363,7 @@ type Template = {
   target?: string
 }
 
-const EXTENSION_TEMPLATES: Array<Template> = [
+export const EXTENSION_TEMPLATES: Array<Template> = [
   {
     id: 'blank',
     name: 'Blank',
