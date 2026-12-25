@@ -252,7 +252,6 @@ function PageRow(props: {
       </span>
 
       <Menu
-        align="end"
         trigger={attrs => (
           <button
             type="button"
@@ -493,7 +492,6 @@ function PresetTile(props: { preset: Preset; onEdit: () => void }) {
 
       <div class="absolute inset-y-0 right-1 flex items-center">
         <Menu
-          align="end"
           trigger={attrs => (
             <button
               {...attrs}

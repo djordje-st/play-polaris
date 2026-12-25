@@ -32,6 +32,7 @@ import { initTheme } from '../editor/theme'
 import { Canvas } from './Canvas'
 import { InsertPicker } from './InsertPicker'
 import { Inspector } from './Inspector'
+import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
 import { Toolbar } from './Toolbar'
 import { startTourOnFirstVisit } from './tour'
@@ -367,23 +368,7 @@ function Splash(props: { error?: string; onRetry: () => void }) {
   return (
     <div class="drafting grid h-dvh place-items-center">
       <div class="w-80 rounded-xl border border-line bg-panel p-6 text-center shadow-sm">
-        <svg
-          viewBox="0 0 32 32"
-          class="mx-auto size-8"
-          aria-hidden="true"
-        >
-          <rect
-            width="32"
-            height="32"
-            rx="8"
-            fill="var(--color-accent)"
-          />
-
-          <path
-            d="M9 9h8a5 5 0 010 10h-4v4H9z"
-            fill="white"
-          />
-        </svg>
+        <Logo class="mx-auto size-8" />
 
         <Show
           when={props.error}

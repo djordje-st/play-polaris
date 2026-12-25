@@ -253,15 +253,12 @@ export function Toolbar(props: {
           label="Help"
           class="w-72 p-3"
           trigger={attrs => (
-            <button
+            <IconButton
               {...attrs}
-              type="button"
-              aria-label="Help"
+              icon="help"
+              label="Help"
               title="Help and keyboard shortcuts"
-              class="grid size-8 place-items-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"
-            >
-              <Icon name="help" />
-            </button>
+            />
           )}
         >
           {close => (
@@ -520,12 +517,7 @@ function AgentPanel(props: { ready: boolean }) {
 
   createEffect(() => props.ready && loadTools())
 
-  const time = (at: number) =>
-    new Date(at).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-      second: '2-digit',
-    })
+  const time = (at: number) => new Date(at).toLocaleTimeString()
 
   return (
     <Popover

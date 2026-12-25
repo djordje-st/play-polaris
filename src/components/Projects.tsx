@@ -287,7 +287,6 @@ function ProjectRow(props: {
       </Show>
 
       <Menu
-        align="end"
         trigger={attrs => (
           <button
             type="button"

@@ -36,7 +36,6 @@ export type PropSpec = {
   optionDocs: Record<string, string>
   default?: string
   description: string
-  type: string
 }
 
 export type SlotSpec = { name: string; description: string }
@@ -45,7 +44,6 @@ export type EventSpec = { name: string; description: string }
 
 export type ComponentSpec = {
   tag: string
-  className: string
   props: Array<PropSpec>
   slots: Array<SlotSpec>
   events: Array<EventSpec>
@@ -213,7 +211,6 @@ const ID_PROP: PropSpec = {
   optionDocs: {},
   description:
     'A unique identifier. Other components point at it through `commandFor` and `interestFor`.',
-  type: 'string',
 }
 
 export function buildCatalog(version: Version, manifest: Manifest): Catalog {
@@ -244,7 +241,6 @@ export function buildCatalog(version: Version, manifest: Manifest): Catalog {
             optionDocs,
             default: cleanDefault(a.default),
             description: summary,
-            type: a.type?.text ?? 'string',
           })
         }
       }
@@ -255,7 +251,6 @@ export function buildCatalog(version: Version, manifest: Manifest): Catalog {
 
       components[d.tagName] = {
         tag: d.tagName,
-        className: d.name,
         props,
         // Fields list `error`/`details` as undocumented slots; they're props.
         slots: (d.slots ?? [])

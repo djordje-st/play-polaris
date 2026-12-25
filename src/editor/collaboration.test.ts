@@ -33,7 +33,6 @@ class Socket {
   sent: Array<Uint8Array | string> = []
   onopen?: () => void
   onclose?: () => void
-  onerror?: () => void
   onmessage?: (event: { data: unknown }) => void
   constructor(readonly url: URL) {
     Socket.all.push(this)
@@ -172,7 +171,7 @@ test('late joiners wait for peers, exchange missing state, reconnect and resync 
 
   ws.receive(packet(1, Y.encodeStateAsUpdate(peer.doc)))
   expect(ws.sent).toHaveLength(before)
-  ws.onerror?.()
+  ws.close()
   expect(editor.state.room?.status).toBe('offline')
   renamePage(currentPage().id, 'Offline edit')
   await vi.advanceTimersByTimeAsync(500)

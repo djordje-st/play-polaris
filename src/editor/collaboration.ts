@@ -192,10 +192,7 @@ export function joinRoom(id: string) {
 
     status('connecting')
 
-    const url = new URL(`/api/rooms/${id}`, location.href)
-
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    socket = new WebSocket(url)
+    socket = new WebSocket(`/api/rooms/${id}`)
     socket.binaryType = 'arraybuffer'
 
     socket.onopen = () => {
@@ -270,8 +267,6 @@ export function joinRoom(id: string) {
       retry = setTimeout(connect, retryDelay)
       retryDelay = Math.min(retryDelay * 2, 10_000)
     }
-
-    socket.onerror = () => socket?.close()
   }
 
   void (async () => {
@@ -320,8 +315,8 @@ export function joinRoom(id: string) {
     void flush()
   }
 
-  addEventListener('pagehide', onHide)
-  document.addEventListener('visibilitychange', onHide)
+  addEventListener('pagehide', onHide, { signal: stop.signal })
+  document.addEventListener('visibilitychange', onHide, { signal: stop.signal })
 
   return {
     shared,
@@ -344,8 +339,6 @@ export function joinRoom(id: string) {
       clearInterval(heartbeat)
       socket?.close()
       subscription.unsubscribe()
-      removeEventListener('pagehide', onHide)
-      document.removeEventListener('visibilitychange', onHide)
       clearTimeout(saveTimer)
       shared.doc.destroy()
       db?.close()

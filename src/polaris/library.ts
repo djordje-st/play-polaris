@@ -1358,7 +1358,6 @@ type Template = {
   id: string
   name: string
   blurb: string
-  description: string
   html: string
   /** Extension target the starter is meant for. */
   target?: string
@@ -1369,14 +1368,12 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'blank',
     name: 'Blank',
     blurb: 'An empty extension to build from scratch',
-    description: 'An extension with no components.',
     html: '',
   },
   {
     id: 'notice',
     name: 'Notice',
     blurb: 'A banner with a short message',
-    description: 'An info banner with a heading, a message and a link.',
     html: /* HTML */ `
       <s-banner
         heading="Free returns for 30 days"
@@ -1391,8 +1388,6 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'offer',
     name: 'Product offer',
     blurb: 'An add-on with a button',
-    description:
-      'A bordered offer with a product thumbnail, name, price and an Add button.',
     html: /* HTML */ `
       <s-stack gap="base">
         <s-heading>You might also like</s-heading>
@@ -1421,8 +1416,6 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'field',
     name: 'Custom field',
     blurb: 'Collect an extra detail',
-    description:
-      'A heading, a text area for delivery instructions and a consent checkbox.',
     html: /* HTML */ `
       <s-stack gap="base">
         <s-heading>Delivery instructions</s-heading>
@@ -1442,8 +1435,6 @@ const EXTENSION_TEMPLATES: Array<Template> = [
     id: 'page',
     name: 'Full page',
     blurb: 'A new page in customer accounts',
-    description:
-      'A full customer account page with a heading, a primary action and two sections.',
     target: 'customer-account.page.render',
     html: /* HTML */ `
       <s-page
@@ -1480,7 +1471,7 @@ export const templatesFor = (version: Version) =>
     ? TEMPLATES
     : EXTENSION_TEMPLATES.filter(t => !t.target || t.target.startsWith(version))
 
-export const TEMPLATES: Array<Template> = [
+export const TEMPLATES: Array<Template & { description: string }> = [
   {
     id: 'blank',
     name: 'Blank',

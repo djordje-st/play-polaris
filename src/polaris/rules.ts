@@ -476,7 +476,6 @@ export function validate(
   const issues: Array<Issue> = []
   const add = (id: string, level: Issue['level'], message: string) =>
     issues.push({ id, level, message })
-  const ids = new Map<string, string>()
   const tags = new Map<string, string>()
   const refs: Array<[string, string, string]> = []
 
@@ -524,11 +523,10 @@ export function validate(
       }
 
       if (name === 'id' && typeof value === 'string' && value) {
-        if (ids.has(value)) {
+        if (tags.has(value)) {
           add(n.id, 'error', `Duplicate id “${value}”`)
         }
 
-        ids.set(value, n.id)
         tags.set(value, n.tag)
       }
 
@@ -541,18 +539,10 @@ export function validate(
       }
     }
 
-    const bySlot = new Map<string, Array<ElementNode>>()
-
-    for (const c of n.children) {
-      if (isText(c)) {
-        continue
-      }
-
-      const group = bySlot.get(slotOf(c)) ?? []
-
-      group.push(c)
-      bySlot.set(slotOf(c), group)
-    }
+    const bySlot = Map.groupBy(
+      n.children.filter((c): c is ElementNode => !isText(c)),
+      slotOf
+    )
 
     for (const [s, kids] of bySlot) {
       const rule = slotRule(n.tag, s, catalog)
@@ -656,7 +646,7 @@ export function validate(
   })
 
   for (const [id, name, target] of refs) {
-    if (!ids.has(target)) {
+    if (!tags.has(target)) {
       add(
         id,
         'warning',

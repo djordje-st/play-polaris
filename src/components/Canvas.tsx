@@ -76,7 +76,6 @@ const OVERLAY_CSS = `
 .tag:empty { display: none; }
 .tag.in { bottom: auto; top: 3px; left: 3px; margin: 0; }
 .tag i { font-style: normal; opacity: .72; margin-left: 6px; }
-.bad .tag { background: #d23b40; white-space: normal; }
 .actions { position: absolute; display: none; gap: 1px; padding: 2px; background: #fff;
   border: 1px solid #cfd3da; border-radius: 6px; box-shadow: 0 2px 8px rgb(16 24 40 / .14); pointer-events: auto; }
 .actions button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px;
@@ -267,7 +266,7 @@ function Frame(props: { version: Version; mock?: Mock }) {
     }))
   )
 
-  let cleanups: Array<() => void> = []
+  const cleanups: Array<() => void> = []
   let selectedFromCanvas = false
 
   let pointerInFrame = false
@@ -369,16 +368,12 @@ function Frame(props: { version: Version; mock?: Mock }) {
 
     let pending: ReturnType<typeof setTimeout> | undefined
     let lastDist = Infinity
-    let last = { x: 0, y: 0 }
-    const hoverAt = (x: number, y: number) =>
-      hover(renderer.hit(x, y)?.id ?? null)
     const onPointerMove = (e: PointerEvent) => {
       if (!e.isTrusted || editor.state.mode !== 'design' || editor.state.drag) {
         return
       }
 
       pointerInFrame = true
-      last = { x: e.clientX, y: e.clientY }
       clearTimeout(pending)
 
       if (fromOverlay(e)) {
@@ -401,7 +396,10 @@ function Frame(props: { version: Version; mock?: Mock }) {
       const id = renderer.hit(e.clientX, e.clientY)?.id ?? null
 
       if (approaching && id !== editor.state.hoveredId) {
-        pending = setTimeout(() => hoverAt(last.x, last.y), 220)
+        pending = setTimeout(
+          () => hover(renderer.hit(e.clientX, e.clientY)?.id ?? null),
+          220
+        )
 
         return
       }
@@ -469,29 +467,25 @@ function Frame(props: { version: Version; mock?: Mock }) {
       'touchstart',
     ] as const
 
-    win.addEventListener('pointerdown', onPointerDown, true)
-    win.addEventListener('pointermove', onPointerMove, true)
-    win.addEventListener('click', onClick, true)
-    win.addEventListener('keydown', onKey, true)
-    win.addEventListener('submit', onSubmit, true)
-    doc.documentElement.addEventListener('mouseleave', onLeave)
+    const stop = new AbortController()
+    const capture = { capture: true, signal: stop.signal }
+
+    win.addEventListener('pointerdown', onPointerDown, capture)
+    win.addEventListener('pointermove', onPointerMove, capture)
+    win.addEventListener('click', onClick, capture)
+    win.addEventListener('keydown', onKey, capture)
+    win.addEventListener('submit', onSubmit, capture)
+    doc.documentElement.addEventListener('mouseleave', onLeave, {
+      signal: stop.signal,
+    })
 
     for (const type of blocked) {
-      win.addEventListener(type, swallow, true)
+      win.addEventListener(type, swallow, capture)
     }
 
     return () => {
       clearTimeout(pending)
-      win.removeEventListener('pointerdown', onPointerDown, true)
-      win.removeEventListener('pointermove', onPointerMove, true)
-      win.removeEventListener('click', onClick, true)
-      win.removeEventListener('keydown', onKey, true)
-      win.removeEventListener('submit', onSubmit, true)
-      doc.documentElement.removeEventListener('mouseleave', onLeave)
-
-      for (const type of blocked) {
-        win.removeEventListener(type, swallow, true)
-      }
+      stop.abort()
     }
   }
 
@@ -715,7 +709,6 @@ function Frame(props: { version: Version; mock?: Mock }) {
                 ins.zone === 'inside'
                   ? ins.refId
                   : (insLoc?.parent?.id ?? null),
-              slot: '',
               error: null,
             }
           : null)
@@ -775,9 +768,7 @@ function Frame(props: { version: Version; mock?: Mock }) {
         return
       }
 
-      const where = parent
-        ? `${esc(displayName(parent.tag))}${t.slot ? `<i>${esc(t.slot)}</i>` : ''}`
-        : 'Page'
+      const where = parent ? esc(displayName(parent.tag)) : 'Page'
 
       label(dropTag, !t.error && t.zone === 'inside' ? where : '', r.top)
     }
@@ -929,7 +920,7 @@ function Frame(props: { version: Version; mock?: Mock }) {
     })
   )
 
-  cleanups.push(
+  onCleanup(
     registerCanvasHit((x, y, tag, movingId) => {
       const c = ctx()
 
@@ -977,10 +968,7 @@ function Frame(props: { version: Version; mock?: Mock }) {
     })
   )
 
-  onCleanup(() => {
-    cleanups.forEach(fn => fn())
-    cleanups = []
-  })
+  onCleanup(() => cleanups.forEach(fn => fn()))
 
   return (
     <>
@@ -1058,7 +1046,7 @@ function StatusBar() {
   const nodes = useSelector(editor, s => currentPage(s).nodes)
   const selectedId = useSelector(editor, s => s.selectedId)
   const pageName = useSelector(editor, s => currentPage(s).name)
-  const catalog = useSelector(editor, s => s.catalog)
+  const catalog = useSelector(editor, s => s.catalog!)
   const path = createMemo(
     () => {
       const id = selectedId()
@@ -1071,8 +1059,7 @@ function StatusBar() {
     }
   )
   const counts = createMemo(() => {
-    const c = catalog()
-    const issues = c ? validate(c, nodes()) : []
+    const issues = validate(catalog(), nodes())
 
     return {
       errors: issues.filter(i => i.level === 'error').length,

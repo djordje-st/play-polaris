@@ -12,6 +12,7 @@ import {
   isAppHomeVersion,
   isExtension,
   isText,
+  countNodes,
   locate,
   slotOf,
   textOf,
@@ -68,7 +69,7 @@ type ToolResult = {
 
 type ToolDef = {
   name: string
-  title?: string
+  title: string
   description: string
   inputSchema: JSONSchema
   annotations?: { readOnlyHint?: boolean; consequentialHint?: boolean }
@@ -170,7 +171,7 @@ const TOOLS: Array<
         pages: s.doc.pages.map(p => ({
           id: p.id,
           name: p.name,
-          componentCount: countElements(p.nodes),
+          componentCount: countNodes(p.nodes),
         })),
         openPageId: s.pageId,
         selectedId: s.selectedId,
@@ -758,9 +759,8 @@ const TOOLS: Array<
       }
 
       const placed = insertAt(nodes, { parentId, index, slot })
-      const ids = new Set(placed.map(n => n.id))
-      const issues = validate(catalog(), currentPage().nodes).filter(
-        i => ids.has(i.id) || isInside(placed, i.id)
+      const issues = validate(catalog(), currentPage().nodes).filter(i =>
+        locate(placed, i.id)
       )
 
       return {
@@ -1102,31 +1102,14 @@ const TOOLS: Array<
   },
 ]
 
-function countElements(nodes: Array<TreeNode>): number {
-  return nodes.reduce(
-    (n, c) => (isText(c) ? n : n + 1 + countElements(c.children)),
-    0
-  )
-}
-
-function isInside(nodes: Array<TreeNode>, id: string): boolean {
-  return nodes.some(
-    n =>
-      !isText(n) &&
-      (n.children.some(c => c.id === id) || isInside(n.children, id))
-  )
-}
-
 export const TOOL_NAMES = TOOLS.map(t => ({
   name: t.name,
-  title: t.title ?? t.name,
+  title: t.title,
   readOnly: !!t.annotations?.readOnlyHint,
 }))
 
 export const modelContext = () =>
-  typeof document === 'undefined'
-    ? undefined
-    : (document.modelContext ?? navigator.modelContext)
+  document.modelContext ?? navigator.modelContext
 
 export function registerWebMCP(): (() => void) | null {
   const mc = modelContext()
@@ -1156,7 +1139,7 @@ export function registerWebMCP(): (() => void) | null {
 
           const result = await t.run(args)
 
-          logAgent(t.title ?? t.name, t.summary?.(args) ?? '', true)
+          logAgent(t.title, t.summary?.(args) ?? '', true)
 
           if (result && typeof result === 'object' && 'content' in result) {
             return result as ToolResult
@@ -1179,7 +1162,7 @@ export function registerWebMCP(): (() => void) | null {
               ? e.message
               : `Unexpected error: ${(e as Error).message}`
 
-          logAgent(t.title ?? t.name, message, false)
+          logAgent(t.title, message, false)
 
           return { content: [{ type: 'text', text: message }], isError: true }
         }

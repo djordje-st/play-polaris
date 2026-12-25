@@ -1,5 +1,5 @@
 {
-  "name": "playground",
+  "name": "play-polaris",
   "private": true,
   "license": "MIT",
   "homepage": "https://playpolaris.dev",
@@ -17,7 +17,6 @@
     "generate-routes": "tsr generate",
     "generate-manifests": "node scripts/extension-manifests.ts",
     "build": "vite build",
-    "start": "node .output/server/index.mjs",
     "preview": "vite preview",
     "lint": "eslint",
     "format": "eslint --fix && prettier --write .",
@@ -46,7 +45,6 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",
     "@shopify/ui-extensions": "2026.10.3",
-    "@tanstack/devtools-vite": "0.8.8",
     "@tanstack/eslint-config": "0.5.0",
     "@tanstack/intent": "^0.5.7",
     "@tanstack/router-cli": "^1.168.4",
@@ -64,14 +62,6 @@
     "vite": "^8.4.6",
     "vite-plugin-solid": "^2.11.17",
     "vitest": "^5.1.2"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "lightningcss",
-      "sharp",
-      "workerd"
-    ]
   },
   "intent": {
     "skills": [

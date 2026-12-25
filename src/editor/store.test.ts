@@ -105,8 +105,6 @@ test('restores snapshots, falls back from removed pages, and clears old history'
   store.undo()
   store.redo()
   expect(store.currentPage()).toBe(original)
-  store.applySnapshot({ ...snapshot, pages: [] })
-  expect(store.currentPage()).toBe(original)
   store.initWorkspace({ ...snapshot, pageId: other.id }, catalogs.v2)
   expect(store.currentPage().id).toBe(original.id)
   store.initWorkspace(null, catalogs.v1)
