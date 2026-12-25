@@ -206,6 +206,7 @@ export function Dialog(
   }>
 ) {
   let ref!: HTMLDialogElement
+  let pressedBackdrop = false
 
   createEffect(() => {
     if (props.open && !ref.open) {
@@ -226,7 +227,11 @@ export function Dialog(
         'max-width': 'calc(100vw - 32px)',
       }}
       onClose={() => props.onClose()}
-      onClick={e => e.target === ref && props.onClose()}
+      onPointerDown={e => {
+        pressedBackdrop = e.target === ref
+      }}
+      // Dragging out of a field also ends in a click on the dialog.
+      onClick={e => e.target === ref && pressedBackdrop && props.onClose()}
       aria-label={props.title}
     >
       <Show when={props.open}>{props.children}</Show>

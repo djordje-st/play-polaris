@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { IDBDatabase, IDBFactory } from 'fake-indexeddb'
 import manifestV1 from 'polaris-types-v1/custom-elements?raw'
 import manifestV2 from 'polaris-types-v2/custom-elements?raw'
-import { mount } from '../test/dom'
+import { button, mount } from '../test/dom'
 import { catalogs } from '../test/editor'
 import type * as Store from '../editor/store'
 import type * as Persistence from '../editor/persistence'
@@ -138,4 +138,59 @@ test('a failed read keeps the saved projects, even once storage works again', as
 
   expect(saved?.projects?.map(p => p.name)).toEqual(['Client A', 'Client B'])
   expect(root.textContent).toContain('Not saved')
+})
+
+test('a takeover that cannot read the workspace can be tried again', async () => {
+  const locks = new Locks()
+
+  vi.stubGlobal('navigator', { locks })
+  void locks
+    .request('other tab', {}, () => new Promise(() => {}))
+    .catch(() => {})
+
+  const root = await open()
+
+  await vi.waitFor(() => expect(store.editor.state.access).toBe('viewing'))
+  await new Promise(resolve => setTimeout(resolve, 100))
+  failNextRead()
+  button('Edit here instead', root).click()
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain('Could not load the saved workspace')
+  )
+  expect(store.editor.state.access).toBe('viewing')
+  expect(button('Edit here instead', root).disabled).toBe(false)
+
+  button('Edit here instead', root).click()
+  await vi.waitFor(() => expect(store.editor.state.access).toBe('editing'))
+  await vi.waitFor(() => expect(store.editor.state.saveState).toBe('saved'))
+  expect(store.editor.state.projects.map(p => p.name)).toEqual([
+    'Client A',
+    'Client B',
+  ])
+})
+
+test('a waiting tab that cannot read the workspace says so and can take over', async () => {
+  const locks = new Locks()
+  let closeOtherTab!: () => void
+
+  vi.stubGlobal('navigator', { locks })
+  void locks.request(
+    'other tab',
+    {},
+    () => new Promise<void>(resolve => (closeOtherTab = resolve))
+  )
+
+  const root = await open()
+
+  await vi.waitFor(() => expect(store.editor.state.access).toBe('viewing'))
+  await new Promise(resolve => setTimeout(resolve, 100))
+  failNextRead()
+  closeOtherTab()
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain('Could not load the saved workspace')
+  )
+  expect(store.editor.state.access).toBe('viewing')
+
+  button('Edit here instead', root).click()
+  await vi.waitFor(() => expect(store.editor.state.access).toBe('editing'))
 })

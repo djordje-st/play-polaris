@@ -1207,6 +1207,17 @@ export function sendPage(pageId: string, projectId: string, moving = false) {
   }
 
   const copy = copyPage(page, uniquePageName(page.name, target.pages))
+  const history = histories.get(projectId)
+
+  // Undo restores whole documents, so the page has to be in each of them.
+  if (history) {
+    const add = (d: Doc): Doc => ({ ...d, pages: [...d.pages, copy] })
+
+    histories.set(projectId, {
+      past: history.past.map(add),
+      future: history.future.map(add),
+    })
+  }
 
   patch({
     projects: S().projects.map(p =>
