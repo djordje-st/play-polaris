@@ -431,6 +431,7 @@ function NewProjectForm(props: { onClose: () => void }) {
             }}
             options={[
               { value: 'v2', label: 'App Home v2' },
+              { value: 'v2.1-rc', label: 'App Home v2.1 RC' },
               { value: 'v1', label: 'App Home v1' },
               { value: 'checkout', label: 'Checkout' },
               { value: 'customer-account', label: 'Customer accounts' },

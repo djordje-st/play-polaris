@@ -33,6 +33,22 @@ const PRIMARY: SlotRule = {
 }
 const SECONDARY = ['secondary', 'auto']
 const LIST: SlotRule = { accepts: ['s-list-item'] }
+const PICKERS = [
+  's-single-picker',
+  's-multi-picker',
+  's-quick-single-picker-field',
+]
+const PICKER_OPTIONS: SlotRule = {
+  accepts: ['s-picker-option', 's-picker-option-group'],
+}
+const PICKER: Rule = {
+  slots: {
+    '': PICKER_OPTIONS,
+    'secondary-actions': { accepts: ['s-picker-action'] },
+  },
+}
+const TABLE_FILTER: Rule = { parents: ['s-table-filters'] }
+const ONE_BANNER: SlotRule = { accepts: ['s-banner'], max: 1 }
 
 export const RULES: Record<string, Rule> = {
   's-abbreviation': { slots: { '': TEXT } },
@@ -92,7 +108,9 @@ export const RULES: Record<string, Rule> = {
       'secondary-actions': { accepts: ['s-button'], variants: SECONDARY },
     },
   },
+  's-multi-picker': PICKER,
   's-number': { slots: { '': TEXT } },
+  's-number-display': { slots: { '': TEXT } },
   's-option': { parents: ['s-select', 's-option-group'], slots: { '': TEXT } },
   's-option-group': {
     parents: ['s-select'],
@@ -112,7 +130,25 @@ export const RULES: Record<string, Rule> = {
     },
   },
   's-paragraph': { slots: { '': INLINE } },
+  's-picker-action': { parents: PICKERS, slots: { '': TEXT } },
+  's-picker-option': {
+    parents: [
+      ...PICKERS,
+      's-picker-option-group',
+      's-table-list-filter',
+      's-table-date-filter',
+    ],
+    slots: {
+      '': TEXT,
+      graphic: { accepts: ['s-icon', 's-thumbnail', 's-avatar'], max: 1 },
+    },
+  },
+  's-picker-option-group': {
+    parents: [...PICKERS, 's-table-list-filter'],
+    slots: { '': { accepts: ['s-picker-option'] } },
+  },
   's-press-button': { slots: { '': TEXT } },
+  's-quick-single-picker-field': PICKER,
   's-section': {
     slots: {
       'primary-action': { accepts: ['s-button', 's-link'], max: 1 },
@@ -130,6 +166,7 @@ export const RULES: Record<string, Rule> = {
           's-avatar',
           's-thumbnail',
           's-tooltip',
+          's-segmented-control',
         ],
       },
       supplemental: {
@@ -140,9 +177,20 @@ export const RULES: Record<string, Rule> = {
           's-icon',
           's-thumbnail',
           's-tooltip',
+          's-segmented-control',
         ],
       },
+      'supplemental-start': ONE_BANNER,
+      'supplemental-end': ONE_BANNER,
+      subheading: { accepts: ['s-text', 's-link'] },
     },
+  },
+  's-segmented-control': {
+    slots: { '': { accepts: ['s-segmented-control-item'] } },
+  },
+  's-segmented-control-item': {
+    parents: ['s-segmented-control'],
+    slots: { '': TEXT },
   },
   's-select': { slots: { '': { accepts: ['s-option', 's-option-group'] } } },
   's-sheet': {
@@ -151,10 +199,38 @@ export const RULES: Record<string, Rule> = {
       'secondary-actions': { accepts: ['s-button'], variants: SECONDARY },
     },
   },
+  's-single-picker': PICKER,
   's-summary': { parents: ['s-details'] },
   's-table': {
-    slots: { '': { accepts: ['s-table-header-row', 's-table-body'] } },
+    slots: {
+      '': { accepts: ['s-table-header-row', 's-table-body'] },
+      'bulk-actions': { accepts: ['s-button', 's-menu'] },
+    },
   },
+  's-table-date-filter': {
+    ...TABLE_FILTER,
+    slots: { '': { accepts: ['s-picker-option'] } },
+  },
+  's-table-filters': {
+    parents: ['s-table'],
+    slots: {
+      '': {
+        accepts: [
+          's-table-list-filter',
+          's-table-date-filter',
+          's-table-text-filter',
+          's-table-money-filter',
+          's-table-number-filter',
+          's-table-view',
+        ],
+      },
+    },
+  },
+  's-table-list-filter': { ...TABLE_FILTER, slots: { '': PICKER_OPTIONS } },
+  's-table-money-filter': TABLE_FILTER,
+  's-table-number-filter': TABLE_FILTER,
+  's-table-text-filter': TABLE_FILTER,
+  's-table-view': { ...TABLE_FILTER, slots: { '': TEXT } },
   's-table-header-row': {
     parents: ['s-table'],
     slots: { '': { accepts: ['s-table-header'] } },
@@ -162,10 +238,16 @@ export const RULES: Record<string, Rule> = {
   's-table-header': { parents: ['s-table-header-row'], slots: { '': TEXT } },
   's-table-body': {
     parents: ['s-table'],
-    slots: { '': { accepts: ['s-table-row', 's-empty-state'] } },
+    slots: {
+      '': { accepts: ['s-table-row', 's-table-row-group', 's-empty-state'] },
+    },
+  },
+  's-table-row-group': {
+    parents: ['s-table-body'],
+    slots: { '': { accepts: ['s-table-row'] } },
   },
   's-table-row': {
-    parents: ['s-table-body'],
+    parents: ['s-table-body', 's-table-row-group'],
     slots: { '': { accepts: ['s-table-cell'] } },
   },
   's-table-cell': { parents: ['s-table-row'] },
@@ -183,6 +265,11 @@ const list = (tags: Array<string>) => {
     ? names.join('')
     : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 }
+
+/** The components a tag must sit directly inside, of those this version has. */
+export const parentsOf = (tag: string, catalog: Catalog) =>
+  RULES[tag]?.parents?.filter(t => catalog.components[t])
+
 const slotName = (slot: string) => (slot ? `the “${slot}” slot` : 'its content')
 
 const BUTTONS: SlotRule = { accepts: ['s-button'] }
@@ -279,7 +366,7 @@ export function placementError(
   slot: string,
   childTag: string
 ): string | null {
-  const parents = RULES[childTag]?.parents
+  const parents = parentsOf(childTag, catalog)
 
   if (parents && !(parentTag && parents.includes(parentTag))) {
     return `${displayName(childTag)} must be placed directly inside ${list(parents)}`
@@ -390,6 +477,7 @@ export function validate(
   const add = (id: string, level: Issue['level'], message: string) =>
     issues.push({ id, level, message })
   const ids = new Map<string, string>()
+  const tags = new Map<string, string>()
   const refs: Array<[string, string, string]> = []
 
   walk(nodes, (n, parent) => {
@@ -441,6 +529,7 @@ export function validate(
         }
 
         ids.set(value, n.id)
+        tags.set(value, n.tag)
       }
 
       if (
@@ -506,6 +595,13 @@ export function validate(
       ) {
         add(n.id, 'warning', 'Put the header row before the table body')
       }
+
+      if (
+        catalog.version === 'v2.1-rc' &&
+        !order.includes('s-table-header-row')
+      ) {
+        add(n.id, 'warning', 'Add a table header row. Polaris 2.1 needs one')
+      }
     }
 
     if (
@@ -550,6 +646,10 @@ export function validate(
       add(n.id, 'warning', 'Icon-only buttons need an accessibilityLabel')
     }
 
+    if (n.tag === 's-segmented-control' && !n.attrs.accessibilityLabel) {
+      add(n.id, 'warning', 'Segmented controls need an accessibilityLabel')
+    }
+
     if (n.tag === 's-icon' && !n.attrs.type) {
       add(n.id, 'warning', 'Pick an icon type')
     }
@@ -561,6 +661,16 @@ export function validate(
         id,
         'warning',
         `${name} points at “${target}”, but no component has that id`
+      )
+    } else if (
+      catalog.version === 'v2.1-rc' &&
+      name === 'interestFor' &&
+      tags.get(target) !== 's-tooltip'
+    ) {
+      add(
+        id,
+        'warning',
+        'interestFor only opens tooltips in Polaris 2.1. Use commandFor for other overlays'
       )
     }
   }

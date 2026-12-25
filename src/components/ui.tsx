@@ -183,7 +183,7 @@ export function Segmented<T extends string>(props: {
             aria-checked={props.value === o.value}
             title={o.title}
             onClick={() => props.onChange(o.value)}
-            class={`flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors ${
+            class={`flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium whitespace-nowrap transition-colors ${
               props.value === o.value
                 ? 'bg-raised text-ink shadow-[0_1px_2px_rgb(16_24_40/0.12)]'
                 : 'text-ink-2 hover:text-ink'

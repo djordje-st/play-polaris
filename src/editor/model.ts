@@ -1,14 +1,25 @@
 import type { Branding } from '../polaris/branding.ts'
 import type { Catalog } from '../polaris/catalog.ts'
 
-// App Home has two Polaris versions. The extension surfaces sit beside them:
+// App Home has several Polaris versions. The extension surfaces sit beside them:
 // each one picks its own component catalog and preview.
-export const VERSIONS = ['v1', 'v2', 'checkout', 'customer-account'] as const
+export const APP_HOME_VERSIONS = ['v1', 'v2', 'v2.1-rc'] as const
+
+export const VERSIONS = [
+  ...APP_HOME_VERSIONS,
+  'checkout',
+  'customer-account',
+] as const
 
 export type Version = (typeof VERSIONS)[number]
 
 export const isVersion = (v: unknown): v is Version =>
   VERSIONS.includes(v as Version)
+
+export type AppHomeVersion = (typeof APP_HOME_VERSIONS)[number]
+
+export const isAppHomeVersion = (v: unknown): v is AppHomeVersion =>
+  APP_HOME_VERSIONS.includes(v as AppHomeVersion)
 
 export const isExtension = (v: Version) =>
   v === 'checkout' || v === 'customer-account'

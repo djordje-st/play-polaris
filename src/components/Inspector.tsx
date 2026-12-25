@@ -10,7 +10,7 @@ import { docsUrl, entryFor } from '../polaris/library'
 import { BRANDING_FIELDS, resolveBranding } from '../polaris/branding'
 import { TARGETS, targetOf } from '../polaris/targets'
 import {
-  RULES,
+  parentsOf,
   attrError,
   describeSlot,
   placementError,
@@ -434,7 +434,7 @@ function ElementSections(props: {
             </For>
           </ul>
 
-          <Show when={RULES[props.node.tag]?.parents}>
+          <Show when={parentsOf(props.node.tag, catalog())}>
             {parents => (
               <p class="mt-2.5 text-sm text-ink-2">
                 Must be placed directly inside{' '}

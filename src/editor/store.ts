@@ -2,6 +2,7 @@ import { batch } from 'solid-js'
 import { createStore } from '@tanstack/solid-store'
 import manifestV1Url from 'polaris-types-v1/custom-elements?url'
 import manifestV2Url from 'polaris-types-v2/custom-elements?url'
+import manifestV21RcUrl from 'polaris-types-v2.1-rc/custom-elements?url'
 import manifestCheckoutUrl from '../polaris/manifests/checkout.json?url'
 import manifestAccountUrl from '../polaris/manifests/customer-account.json?url'
 import { buildCatalog } from '../polaris/catalog'
@@ -209,6 +210,7 @@ export const catalog = () => {
 const MANIFEST_URL: Record<Version, string> = {
   v1: manifestV1Url,
   v2: manifestV2Url,
+  'v2.1-rc': manifestV21RcUrl,
   checkout: manifestCheckoutUrl,
   'customer-account': manifestAccountUrl,
 }
@@ -1083,7 +1085,7 @@ export function createProject(
 
 /**
  * The catalog that parses `version`'s starters: the loaded one when it fits
- * (App Home starters work with either version), else one that has to load.
+ * (App Home starters work with every version), else one that has to load.
  */
 export function starterCatalog(version: Version) {
   const c = S().catalog
@@ -1097,6 +1099,7 @@ export function starterCatalog(version: Version) {
 const SURFACE_PROJECT: Record<Version, string> = {
   v1: 'App Home',
   v2: 'App Home',
+  'v2.1-rc': 'App Home',
   checkout: 'Checkout',
   'customer-account': 'Customer accounts',
 }

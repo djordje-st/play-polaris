@@ -218,7 +218,7 @@ test('the toolbar and dialogs offer each surface and its starters', async () => 
   const project = root.querySelector('dialog[aria-label="New project"]')!
   const page = root.querySelector('dialog[aria-label="New page"]')!
 
-  expect(surfaces()).toEqual(['v2', 'v1', 'Checkout', 'Accounts'])
+  expect(surfaces()).toEqual(['v2', 'v2.1 RC', 'v1', 'Checkout', 'Accounts'])
   expect(page.textContent).toContain('Each page is one extension')
   expect(page.textContent).toContain('Product offer')
   expect(page.textContent).not.toContain('Full page')

@@ -7,6 +7,7 @@ import { mount, button, input, submit } from '../test/dom'
 import { resetEditor, selectedNode } from '../test/editor'
 import * as store from '../editor/store'
 import { toHTML } from '../editor/codegen'
+import { APP_HOME_VERSIONS } from '../editor/model'
 import { dndPlugins, dndSensors } from '../editor/dnd'
 import { Inspector } from './Inspector'
 import { Sidebar } from './Sidebar'
@@ -98,7 +99,7 @@ test('inspector keeps controls, order and focus stable while editing and resetti
   )
 })
 
-test.each(['v1', 'v2'] as const)(
+test.each(APP_HOME_VERSIONS)(
   'inspector uses selects for every fixed choice in %s',
   version => {
     resetEditor(

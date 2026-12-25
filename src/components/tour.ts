@@ -67,9 +67,9 @@ const STEPS: Array<DriveStep> = [
   {
     element: '[data-tour="version"]',
     popover: {
-      title: 'Polaris v2 or v1',
+      title: 'Polaris version',
       description:
-        'Compare the new Polaris 2.0 admin design with the previous v1 design. Each project remembers its version, and the same page works in both.',
+        'Compare the new Polaris 2.0 admin design with the previous v1 design, or try the 2.1 release candidate. Each project remembers its version.',
       side: 'bottom',
       align: 'start',
     },

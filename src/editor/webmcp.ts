@@ -1,8 +1,22 @@
 import { PALETTE, docsUrl, entryFor } from '../polaris/library'
-import { RULES, describeSlot, placementError, validate } from '../polaris/rules'
-import { VERSION_LABEL } from '../polaris/catalog'
+import {
+  describeSlot,
+  parentsOf,
+  placementError,
+  validate,
+} from '../polaris/rules'
+import { POLARIS_SCRIPT, VERSION_LABEL } from '../polaris/catalog'
 import { exportPage, toHTML } from './codegen'
-import { isExtension, isText, locate, slotOf, textOf, walk } from './model'
+import {
+  APP_HOME_VERSIONS,
+  isAppHomeVersion,
+  isExtension,
+  isText,
+  locate,
+  slotOf,
+  textOf,
+  walk,
+} from './model'
 import { inspectPreview, screenshotPreview } from './preview'
 import {
   addPage,
@@ -152,9 +166,7 @@ const TOOLS: Array<
             })),
         polarisVersion: isExtension(s.doc.version)
           ? `${VERSION_LABEL[s.doc.version]} UI extensions (preview uses stand-in components)`
-          : s.doc.version === 'v1'
-            ? 'v1 (polaris-1.js)'
-            : 'v2 (polaris-2.js)',
+          : `${s.doc.version} (${POLARIS_SCRIPT[s.doc.version].split('/').pop()})`,
         pages: s.doc.pages.map(p => ({
           id: p.id,
           name: p.name,
@@ -481,7 +493,7 @@ const TOOLS: Array<
       return {
         tag,
         description: entryFor(tag)?.blurb,
-        mustBeInside: RULES[tag]?.parents,
+        mustBeInside: parentsOf(tag, catalog()),
         properties: spec.props.map(p => ({
           name: p.name,
           type: p.kind,
@@ -628,7 +640,7 @@ const TOOLS: Array<
       type: 'object',
       properties: {
         name: { type: 'string' },
-        polarisVersion: { type: 'string', enum: ['v1', 'v2'] },
+        polarisVersion: { type: 'string', enum: APP_HOME_VERSIONS },
         template: {
           type: 'string',
           enum: ['blank', 'home', 'index', 'details', 'settings', 'empty'],
@@ -650,10 +662,9 @@ const TOOLS: Array<
         fail(`A project named “${name}” already exists.`)
       }
 
-      const version =
-        input.polarisVersion === 'v1' || input.polarisVersion === 'v2'
-          ? input.polarisVersion
-          : editor.state.doc.version
+      const version = isAppHomeVersion(input.polarisVersion)
+        ? input.polarisVersion
+        : editor.state.doc.version
       const p = createProject({
         name,
         version,
@@ -1072,18 +1083,17 @@ const TOOLS: Array<
     name: 'set_polaris_version',
     title: 'Switch Polaris version',
     description:
-      'Switches the preview between Polaris web components v1 and v2 (new admin design).',
+      'Switches the preview between Polaris web components v1, v2 (new admin design) and v2.1-rc (release candidate).',
     inputSchema: {
       type: 'object',
-      properties: { version: { type: 'string', enum: ['v1', 'v2'] } },
+      properties: { version: { type: 'string', enum: APP_HOME_VERSIONS } },
       required: ['version'],
     },
     summary: input => String(input.version),
     run: input => {
-      const v =
-        input.version === 'v1' || input.version === 'v2'
-          ? input.version
-          : fail('version must be "v1" or "v2"')
+      const v = isAppHomeVersion(input.version)
+        ? input.version
+        : fail(`version must be one of ${APP_HOME_VERSIONS.join(', ')}`)
 
       setVersion(v)
 

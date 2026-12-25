@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { catalogs } from '../test/editor'
 import {
+  APP_HOME_VERSIONS,
   attrIds,
   boundaryOptions,
   cloneFresh,
@@ -153,7 +154,7 @@ test('collapsed layers and insertion gaps preserve tree depth', () => {
   expect(boundaryOptions([], [], -1)).toEqual([])
 })
 
-describe.each(['v1', 'v2'] as const)('import safety %s', version => {
+describe.each(APP_HOME_VERSIONS)('import safety %s', version => {
   test.each([
     'script',
     'style',

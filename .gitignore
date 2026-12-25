@@ -13,6 +13,7 @@ dist-ssr
 .nitro
 .tanstack
 .wrangler
+.cloudflare
 .output
 .vinxi
 __unconfig*

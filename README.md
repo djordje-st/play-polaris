@@ -12,7 +12,7 @@ This is an independent project, not made or endorsed by Shopify.
 
 ## Features
 
-- **Live preview with the real runtime.** The canvas is an iframe that loads Shopify's own `polaris-2.js` (v2, the new admin design, used by default) or `polaris-1.js` (v1). Switch versions at any time to compare them.
+- **Live preview with the real runtime.** The canvas is an iframe that loads Shopify's own `polaris-2.js` (v2, the new admin design, used by default) `polaris-1.js` (v1) or `polaris-2.1-rc.js` (the 2.1 release candidate). Switch versions at any time to compare them.
 - **Drag and drop.** Built on [dnd-kit](https://dndkit.com). Drag from the component palette, the layers tree or the preview itself. Drop targets know about slots, row and column layouts, and slot capacity. Invalid drops are refused with the reason.
 - **Add between elements.** Hover the gap between two layers, or use the add buttons on a hovered element in the preview, to open a component picker. It only lists components that are allowed at that spot. At the end of a nested group, the pointer's horizontal position picks how deep the new component goes. Clicking an empty container's placeholder adds into it.
 - **Validation.** Checks allowed parents, slot contents (for example `primary-action` takes one primary button), property values, duplicate ids, broken `commandFor`/`interestFor` links and accessibility basics. Problems appear in the tree, the inspector and the status bar.
@@ -51,7 +51,7 @@ pnpm build          # Cloudflare Workers build
 pnpm preview        # preview the production build locally
 ```
 
-Deployment uses `pnpm deploy` and requires your own Cloudflare account and Worker configuration in `wrangler.jsonc`.
+Deployment uses `pnpm run deploy`, which runs [`cf deploy`](https://developers.cloudflare.com/cf/), and requires your own Cloudflare account and Worker configuration in `cloudflare.config.ts`.
 
 ## Contributing and support
 
@@ -73,7 +73,7 @@ Shared rooms allow simultaneous editing across browsers and tabs. **Share → Co
 
 The Cloudflare Durable Object forwards WebSocket messages and uses hibernation. It never writes documents to server storage. A newcomer must wait for a participant with a saved copy to connect; existing participants can reopen their cached copy and edit during a disconnection. Reconnecting exchanges missing updates. Clearing site data removes that browser's saved rooms, so export important work.
 
-Rooms are limited to 16 connected browsers and 1 MB per synchronization message. The SQLite-backed class in `wrangler.jsonc` works on the Workers Free plan without using its document storage. `pnpm dev` runs the room locally without a Cloudflare account; deploying the existing Worker also deploys the room binding and class migration.
+Rooms are limited to 16 connected browsers and 1 MB per synchronization message. The SQLite-backed class in `cloudflare.config.ts` works on the Workers Free plan without using its document storage. `pnpm dev` runs the room locally without a Cloudflare account; deploying the existing Worker also deploys the room binding and class.
 
 ### Homepage and search
 

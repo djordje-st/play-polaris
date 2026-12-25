@@ -172,6 +172,10 @@ test('saves markup and selected nodes with duplicate-name protection', async () 
   expect((await invoke('get_workspace')).content[0].text).toContain(
     'polaris-2.js'
   )
+  await invoke('set_polaris_version', { version: 'v2.1-rc' })
+  expect((await invoke('get_workspace')).content[0].text).toContain(
+    'v2.1-rc (polaris-2.1-rc.js)'
+  )
 })
 
 test('preview controls validate before changing state and report missing previews', async () => {

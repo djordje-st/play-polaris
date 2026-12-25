@@ -14,7 +14,10 @@ import { Route as documentRoute } from './routes/__root'
 import type { ParentProps } from 'solid-js'
 
 const shell = Reflect.get(documentRoute.options, 'shellComponent')
-const componentCount = CATEGORIES.reduce((n, c) => n + c.items.length, 0)
+// The default version's components; the 2.1 release candidate has more.
+const componentCount = CATEGORIES.flatMap(c => c.items).filter(
+  i => !i.rc
+).length
 
 beforeEach(() => {
   // A DOM mount already has a document; the html/head/body shell belongs to SSR.
