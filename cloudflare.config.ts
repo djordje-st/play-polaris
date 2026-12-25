@@ -1,6 +1,7 @@
 import { bindings, defineConfig, exports } from 'cf/config'
 
-const name = 'tanstack-start-app'
+// Must match the Worker in Cloudflare, or a deploy creates a second one.
+const name = 'play-polaris'
 
 export default defineConfig({
   worker: {
