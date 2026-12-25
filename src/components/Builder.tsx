@@ -98,7 +98,8 @@ export function Builder() {
 
     setCatalog(c)
 
-    // A failed read (private mode, blocked storage) still opens a fresh workspace.
+    // A failed read (private mode, blocked storage) still opens a fresh workspace,
+    // but never saves it: that would overwrite the projects it couldn't read.
     if (!editor.state.ready) {
       initWorkspace(workspace.error ? null : (workspace() ?? null), c)
 
@@ -108,7 +109,7 @@ export function Builder() {
 
       if (room) {
         refreshShared(room.shared)
-      } else {
+      } else if (!workspace.error) {
         void startSession()
       }
     }
